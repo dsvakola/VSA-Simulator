@@ -1,0 +1,115 @@
+{
+ "format": 2,
+ "breadboard": "none",
+ "parts": [
+  {
+   "id": "esp1",
+   "kind": "esp8266-nodemcu",
+   "x": 0,
+   "y": 0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "exampleSource": "esp8266-arduino/09-Servo-Sweep",
+    "codeLang": "cpp",
+    "code": "/*\n  Servo Sweep\n  Turns a servo motor arm from 0 to 180 degrees and back again.\n\n  To run it on a real board, add this link in the Arduino IDE under\n  File > Preferences > Additional boards manager URLs:\n  http://arduino.esp8266.com/stable/package_esp8266com_index.json\n  Then install \"esp8266\" by ESP8266 Community in Tools > Board > Boards\n  Manager, choose the board \"NodeMCU 1.0 (ESP-12E Module)\" and its COM\n  port, and press Upload. In VSA Simulator nothing needs to be installed:\n  paste the code in the Code tab and press Simulate.\n\n  Servo.h comes with the esp8266 board package, so no library is needed.\n\n  The NodeMCU's pins are named D0 to D8 on the board, but the code uses the\n  GPIO numbers: D1 = 5, D2 = 4, D5 = 14, D6 = 12, D7 = 13.\n\n  The circuit:\n  - Servo signal (orange) -> D1 (GPIO5)\n  - Servo V+ (red) -> VIN\n  - Servo GND (brown) -> GND\n\n  The program also prints messages in the Serial Monitor, to show how a program can print text.\n\n  You can modify this code and save it with another file name to simulate in\n  VSA Simulator.\n\n  Written on 06 December 2026 by Prof. Dattaraj S. Vidyasagar\n  Modified on 11 December 2026 by Prof. Yash D. Vidyasagar\n\n  This example code is in the public domain.\n  For a great collection of example codes to simulate on VSA Simulator,\n  visit: https://github.com/dsvakola/VSA-Simulator\n  Or visit our official website: https://vsa.edu.in/\n  To check our collection of useful software, visit: https://github.com/dsvakola/software\n*/\n\n#include <Servo.h>\n\nServo myServo;   // the servo object that controls one servo\nconst int SERVO_PIN = 5;\n\nvoid setup() {\n  Serial.begin(115200);\n  myServo.attach(SERVO_PIN, 544, 2400);   // pulses from 544 to 2400 microseconds\n}\n\nvoid loop() {\n  // Turn from 0 to 180 degrees, one degree at a time.\n  for (int angle = 0; angle <= 180; angle++) {\n    myServo.write(angle);\n    if (angle % 10 == 0) {   // print every 10 degrees\n      Serial.print(\"Servo angle: \");\n      Serial.print(angle);\n      Serial.println(\" degrees\");\n    }\n    delay(15);   // give the arm time to get there\n  }\n  // And back again from 180 to 0.\n  for (int angle = 180; angle >= 0; angle--) {\n    myServo.write(angle);\n    if (angle % 10 == 0) {\n      Serial.print(\"Servo angle: \");\n      Serial.print(angle);\n      Serial.println(\" degrees\");\n    }\n    delay(15);\n  }\n}\n"
+   }
+  },
+  {
+   "id": "servo1",
+   "kind": "servo",
+   "x": 320,
+   "y": 60,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {}
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "from": {
+    "type": "pin",
+    "part": "servo1",
+    "pin": "GND"
+   },
+   "to": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "GND.1"
+   },
+   "color": "#f07c16",
+   "points": [
+    {
+     "x": 420.0,
+     "y": 68.0
+    },
+    {
+     "x": 225.0,
+     "y": 68.0
+    },
+    {
+     "x": 225.0,
+     "y": 112.0
+    },
+    {
+     "x": 110.0,
+     "y": 112.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w2",
+   "from": {
+    "type": "pin",
+    "part": "servo1",
+    "pin": "V+"
+   },
+   "to": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "VIN"
+   },
+   "color": "#d62f2f",
+   "points": [
+    {
+     "x": 430.0,
+     "y": -5.0
+    },
+    {
+     "x": 30.0,
+     "y": -5.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w3",
+   "from": {
+    "type": "pin",
+    "part": "servo1",
+    "pin": "SIG"
+   },
+   "to": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "D1"
+   },
+   "color": "#2f9e44",
+   "points": [
+    {
+     "x": 440.0,
+     "y": 119.0
+    },
+    {
+     "x": 160.0,
+     "y": 119.0
+    }
+   ],
+   "curved": false
+  }
+ ]
+}

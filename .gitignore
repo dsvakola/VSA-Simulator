@@ -1,0 +1,9 @@
+node_modules/
+web-build/
+target/
+src-tauri/gen/
+Release/
+_to_delete/
+src-tauri/compilers/*-linux.*
+__pycache__/
+crates/vra-core/firmware/esp8266-micropython.bin

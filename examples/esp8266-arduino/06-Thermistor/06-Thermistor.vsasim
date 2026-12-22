@@ -1,0 +1,161 @@
+{
+ "format": 2,
+ "breadboard": "half",
+ "parts": [
+  {
+   "id": "esp1",
+   "kind": "esp8266-nodemcu",
+   "x": -300,
+   "y": 60,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "exampleSource": "esp8266-arduino/06-Thermistor",
+    "codeLang": "cpp",
+    "code": "/*\n  Thermistor Thermometer\n  Measures the temperature with an NTC thermistor and prints it.\n\n  To run it on a real board, add this link in the Arduino IDE under\n  File > Preferences > Additional boards manager URLs:\n  http://arduino.esp8266.com/stable/package_esp8266com_index.json\n  Then install \"esp8266\" by ESP8266 Community in Tools > Board > Boards\n  Manager, choose the board \"NodeMCU 1.0 (ESP-12E Module)\" and its COM\n  port, and press Upload. In VSA Simulator nothing needs to be installed:\n  paste the code in the Code tab and press Simulate.\n\n  The circuit:\n  - Thermistor (10 k, Beta 3950): 3V3 -> thermistor -> A0\n  - 10 k resistor: A0 -> GND\n\n  The program also prints messages in the Serial Monitor, to show how a program can print text.\n\n  You can modify this code and save it with another file name to simulate in\n  VSA Simulator.\n\n  Written on 01 December 2026 by Prof. Dattaraj S. Vidyasagar\n  Modified on 14 December 2026 by Prof. Yash D. Vidyasagar\n\n  This example code is in the public domain.\n  For a great collection of example codes to simulate on VSA Simulator,\n  visit: https://github.com/dsvakola/VSA-Simulator\n  Or visit our official website: https://vsa.edu.in/\n  To check our collection of useful software, visit: https://github.com/dsvakola/software\n*/\n\nconst int SENSOR_PIN = A0;   // the thermistor divider\nconst float SUPPLY = 3.3;              // the divider is powered from 3V3\nconst float SERIES_RESISTOR = 10000;   // the fixed 10 k resistor\nconst float NOMINAL_R = 10000;         // thermistor resistance at 25 C\nconst float NOMINAL_TEMP = 25.0;       // that temperature, in C\nconst float BETA = 3950;               // the thermistor's Beta value\n\nvoid setup() {\n  Serial.begin(115200);\n}\n\nvoid loop() {\n  float voltage = analogRead(SENSOR_PIN) * 3.2 / 1023.0;\n  if (voltage < 0.01) voltage = 0.01;   // avoid dividing by zero\n  // The thermistor is at the top of the divider.\n  float resistance = SERIES_RESISTOR * (SUPPLY / voltage - 1);\n  // Beta formula: 1/T = 1/T0 + (1/B) * ln(R/R0), with T in kelvin.\n  float kelvin = 1.0 / (1.0 / (NOMINAL_TEMP + 273.15) + log(resistance / NOMINAL_R) / BETA);\n  float celsius = kelvin - 273.15;\n  Serial.print(\"Temperature: \");\n  Serial.print(celsius, 1);\n  Serial.println(\" C\");\n  delay(1000);\n}\n"
+   }
+  },
+  {
+   "id": "s1",
+   "kind": "thermistor",
+   "x": 89.0,
+   "y": 94.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {}
+  },
+  {
+   "id": "r2",
+   "kind": "resistor",
+   "x": 104.0,
+   "y": 139.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "ohms": "10000"
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "3V3.1"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bp2"
+   },
+   "color": "#d62f2f",
+   "points": [
+    {
+     "x": -180.0,
+     "y": 232.0
+    },
+    {
+     "x": 44.0,
+     "y": 232.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w2",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "GND.1"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn1"
+   },
+   "color": "#262626",
+   "points": [
+    {
+     "x": -190.0,
+     "y": 226.0
+    },
+    {
+     "x": 34.0,
+     "y": 226.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w3",
+   "from": {
+    "type": "hole",
+    "hole": "j8"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bp6"
+   },
+   "color": "#d62f2f",
+   "points": [],
+   "curved": false
+  },
+  {
+   "id": "w4",
+   "from": {
+    "type": "hole",
+    "hole": "j13"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn10"
+   },
+   "color": "#262626",
+   "points": [
+    {
+     "x": 144.0,
+     "y": 172.0
+    },
+    {
+     "x": 134.0,
+     "y": 172.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w5",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "A0"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "j9"
+   },
+   "color": "#f07c16",
+   "points": [
+    {
+     "x": -130.0,
+     "y": -12.0
+    },
+    {
+     "x": -8.0,
+     "y": -12.0
+    },
+    {
+     "x": -8.0,
+     "y": 238.0
+    },
+    {
+     "x": 104.0,
+     "y": 238.0
+    }
+   ],
+   "curved": false
+  }
+ ]
+}

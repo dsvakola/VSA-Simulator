@@ -1,0 +1,150 @@
+{
+ "format": 2,
+ "breadboard": "none",
+ "parts": [
+  {
+   "id": "esp1",
+   "kind": "esp32-devkit",
+   "x": 0,
+   "y": 0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "exampleSource": "esp32-arduino/18-I2C-LCD",
+    "codeLang": "cpp",
+    "code": "/*\n  I2C LCD Display\n  Shows a title and a running seconds counter on a 16x2 I2C LCD.\n\n  To run it on a real board, install the \"esp32\" board package by\n  Espressif in the Arduino IDE (Tools > Board > Boards Manager, search\n  \"esp32\"), choose the board \"ESP32 Dev Module\" and its COM port, and\n  press Upload. In VSA Simulator nothing needs to be installed: paste the\n  code in the Code tab and press Simulate.\n\n  This example needs the \"LiquidCrystal I2C\" library by Frank de\n  Brabander. In the Arduino IDE open Sketch > Include Library > Manage\n  Libraries, search for \"LiquidCrystal I2C\" and install it.\n\n  The circuit:\n  - LCD GND -> GND, VCC -> VIN\n  - SDA -> D21 (GPIO21)\n  - SCL -> D22 (GPIO22)\n\n  The program also prints messages in the Serial Monitor, to show how a program can print text.\n\n  You can modify this code and save it with another file name to simulate in\n  VSA Simulator.\n\n  Written on 10 December 2026 by Prof. Dattaraj S. Vidyasagar\n  Modified on 16 December 2026 by Prof. Yash D. Vidyasagar\n\n  This example code is in the public domain.\n  For a great collection of example codes to simulate on VSA Simulator,\n  visit: https://github.com/dsvakola/VSA-Simulator\n  Or visit our official website: https://vsa.edu.in/\n  To check our collection of useful software, visit: https://github.com/dsvakola/software\n*/\n\n#include <Wire.h>\n#include <LiquidCrystal_I2C.h>\n\nLiquidCrystal_I2C lcd(0x27, 16, 2);   // address, 16 columns, 2 lines\nlong lastSeconds = -1;                 // the last value that was printed\n\nvoid setup() {\n  Serial.begin(115200);\n  Wire.begin(21, 22);   // SDA, SCL\n  lcd.init();\n  lcd.backlight();\n  lcd.setCursor(0, 0);    // column 0, line 0 (the top line)\n  lcd.print(\"VSA Simulator\");\n  lcd.setCursor(0, 1);    // column 0, line 1 (the bottom line)\n  lcd.print(\"Seconds: \");\n}\n\nvoid loop() {\n  long seconds = millis() / 1000;\n  if (seconds != lastSeconds) {   // print the seconds once, when they change\n    Serial.print(\"Seconds: \");\n    Serial.println(seconds);\n    lastSeconds = seconds;\n  }\n  lcd.setCursor(9, 1);    // just after \"Seconds: \"\n  lcd.print(seconds);\n  delay(200);\n}\n"
+   }
+  },
+  {
+   "id": "lcd1",
+   "kind": "lcd-i2c",
+   "x": 330,
+   "y": 20,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "address": "0x27"
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "from": {
+    "type": "pin",
+    "part": "lcd1",
+    "pin": "GND"
+   },
+   "to": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "GND.2"
+   },
+   "color": "#262626",
+   "points": [
+    {
+     "x": 328.0,
+     "y": 75.0
+    },
+    {
+     "x": 328.0,
+     "y": -2.0
+    },
+    {
+     "x": 40.0,
+     "y": -2.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w2",
+   "from": {
+    "type": "pin",
+    "part": "lcd1",
+    "pin": "VCC"
+   },
+   "to": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "VIN"
+   },
+   "color": "#d62f2f",
+   "points": [
+    {
+     "x": 322.0,
+     "y": 85.0
+    },
+    {
+     "x": 322.0,
+     "y": -8.0
+    },
+    {
+     "x": 30.0,
+     "y": -8.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w3",
+   "from": {
+    "type": "pin",
+    "part": "lcd1",
+    "pin": "SDA"
+   },
+   "to": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "D21"
+   },
+   "color": "#f07c16",
+   "points": [
+    {
+     "x": 316.0,
+     "y": 95.0
+    },
+    {
+     "x": 316.0,
+     "y": 112.0
+    },
+    {
+     "x": 130.0,
+     "y": 112.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w4",
+   "from": {
+    "type": "pin",
+    "part": "lcd1",
+    "pin": "SCL"
+   },
+   "to": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "D22"
+   },
+   "color": "#2f9e44",
+   "points": [
+    {
+     "x": 310.0,
+     "y": 105.0
+    },
+    {
+     "x": 310.0,
+     "y": 118.0
+    },
+    {
+     "x": 160.0,
+     "y": 118.0
+    }
+   ],
+   "curved": false
+  }
+ ]
+}

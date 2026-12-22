@@ -1,0 +1,800 @@
+{
+ "format": 2,
+ "breadboard": "full",
+ "parts": [
+  {
+   "id": "esp1",
+   "kind": "esp8266-nodemcu",
+   "x": -300,
+   "y": 60,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "exampleSource": "esp8266-arduino/17-Shift-Register-74HC595",
+    "codeLang": "cpp",
+    "code": "/*\n  74HC595 LED Chaser\n  Drives 8 LEDs from 3 pins with a 74HC595 shift register.\n\n  To run it on a real board, add this link in the Arduino IDE under\n  File > Preferences > Additional boards manager URLs:\n  http://arduino.esp8266.com/stable/package_esp8266com_index.json\n  Then install \"esp8266\" by ESP8266 Community in Tools > Board > Boards\n  Manager, choose the board \"NodeMCU 1.0 (ESP-12E Module)\" and its COM\n  port, and press Upload. In VSA Simulator nothing needs to be installed:\n  paste the code in the Code tab and press Simulate.\n\n  The NodeMCU's pins are named D0 to D8 on the board, but the code uses the\n  GPIO numbers: D1 = 5, D2 = 4, D5 = 14, D6 = 12, D7 = 13.\n\n  The circuit:\n  - 74HC595 DS (pin 14) -> D7 (GPIO13)\n  - 74HC595 SHCP (pin 11) -> D5 (GPIO14)\n  - 74HC595 STCP (pin 12) -> D6 (GPIO12)\n  - VCC and MR -> 3V3; GND and OE -> GND\n  - Q0 to Q7 -> 220 ohm resistor -> LED -> GND (8 times)\n\n  The program also prints messages in the Serial Monitor, to show how a program can print text.\n\n  You can modify this code and save it with another file name to simulate in\n  VSA Simulator.\n\n  Written on 12 December 2026 by Prof. Dattaraj S. Vidyasagar\n  Modified on 16 December 2026 by Prof. Yash D. Vidyasagar\n\n  This example code is in the public domain.\n  For a great collection of example codes to simulate on VSA Simulator,\n  visit: https://github.com/dsvakola/VSA-Simulator\n  Or visit our official website: https://vsa.edu.in/\n  To check our collection of useful software, visit: https://github.com/dsvakola/software\n*/\n\nconst int DATA_PIN = 13;    // DS\nconst int CLOCK_PIN = 14;   // SHCP\nconst int LATCH_PIN = 12;   // STCP\n\n// Sends 8 bits (Q7 first) and then shows them on the outputs.\nvoid writeLeds(byte pattern) {\n  shiftOut(DATA_PIN, CLOCK_PIN, MSBFIRST, pattern);\n  digitalWrite(LATCH_PIN, HIGH);   // show all 8 bits at once\n  digitalWrite(LATCH_PIN, LOW);\n}\n\nvoid showLed(int i) {\n  writeLeds(1 << i);\n  Serial.print(\"LED Q\");   // print which LED is on in the Serial Monitor\n  Serial.print(i);\n  Serial.println(\" is on\");\n  delay(200);\n}\n\nvoid setup() {\n  Serial.begin(115200);\n  pinMode(DATA_PIN, OUTPUT);\n  pinMode(CLOCK_PIN, OUTPUT);\n  pinMode(LATCH_PIN, OUTPUT);\n}\n\nvoid loop() {\n  for (int i = 0; i < 8; i++) showLed(i);    // from Q0 to Q7...\n  for (int i = 6; i > 0; i--) showLed(i);    // ...and back again\n}\n"
+   }
+  },
+  {
+   "id": "sr1",
+   "kind": "74hc595",
+   "x": 49.0,
+   "y": 89.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {}
+  },
+  {
+   "id": "r1",
+   "kind": "resistor",
+   "x": 154.0,
+   "y": 99.0,
+   "rotation": 90,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "ohms": "220"
+   }
+  },
+  {
+   "id": "led1",
+   "kind": "led",
+   "x": 169.0,
+   "y": 124.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "color": "red"
+   }
+  },
+  {
+   "id": "r2",
+   "kind": "resistor",
+   "x": 184.0,
+   "y": 99.0,
+   "rotation": 90,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "ohms": "220"
+   }
+  },
+  {
+   "id": "led2",
+   "kind": "led",
+   "x": 199.0,
+   "y": 124.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "color": "red"
+   }
+  },
+  {
+   "id": "r3",
+   "kind": "resistor",
+   "x": 214.0,
+   "y": 99.0,
+   "rotation": 90,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "ohms": "220"
+   }
+  },
+  {
+   "id": "led3",
+   "kind": "led",
+   "x": 229.0,
+   "y": 124.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "color": "red"
+   }
+  },
+  {
+   "id": "r4",
+   "kind": "resistor",
+   "x": 244.0,
+   "y": 99.0,
+   "rotation": 90,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "ohms": "220"
+   }
+  },
+  {
+   "id": "led4",
+   "kind": "led",
+   "x": 259.0,
+   "y": 124.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "color": "red"
+   }
+  },
+  {
+   "id": "r5",
+   "kind": "resistor",
+   "x": 274.0,
+   "y": 99.0,
+   "rotation": 90,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "ohms": "220"
+   }
+  },
+  {
+   "id": "led5",
+   "kind": "led",
+   "x": 289.0,
+   "y": 124.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "color": "red"
+   }
+  },
+  {
+   "id": "r6",
+   "kind": "resistor",
+   "x": 304.0,
+   "y": 99.0,
+   "rotation": 90,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "ohms": "220"
+   }
+  },
+  {
+   "id": "led6",
+   "kind": "led",
+   "x": 319.0,
+   "y": 124.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "color": "red"
+   }
+  },
+  {
+   "id": "r7",
+   "kind": "resistor",
+   "x": 334.0,
+   "y": 99.0,
+   "rotation": 90,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "ohms": "220"
+   }
+  },
+  {
+   "id": "led7",
+   "kind": "led",
+   "x": 349.0,
+   "y": 124.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "color": "red"
+   }
+  },
+  {
+   "id": "r8",
+   "kind": "resistor",
+   "x": 364.0,
+   "y": 99.0,
+   "rotation": 90,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "ohms": "220"
+   }
+  },
+  {
+   "id": "led8",
+   "kind": "led",
+   "x": 379.0,
+   "y": 124.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "color": "red"
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "3V3.1"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bp4"
+   },
+   "color": "#d62f2f",
+   "points": [
+    {
+     "x": -180.0,
+     "y": 256.0
+    },
+    {
+     "x": 64.0,
+     "y": 256.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w2",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "GND.1"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn3"
+   },
+   "color": "#262626",
+   "points": [
+    {
+     "x": -190.0,
+     "y": 262.0
+    },
+    {
+     "x": 54.0,
+     "y": 262.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w3",
+   "from": {
+    "type": "hole",
+    "hole": "bp1"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "tp1"
+   },
+   "color": "#d62f2f",
+   "points": [
+    {
+     "x": 34.0,
+     "y": 238.0
+    },
+    {
+     "x": -8.0,
+     "y": 238.0
+    },
+    {
+     "x": -8.0,
+     "y": -12.0
+    },
+    {
+     "x": 34.0,
+     "y": -12.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w4",
+   "from": {
+    "type": "hole",
+    "hole": "bn2"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "tn2"
+   },
+   "color": "#262626",
+   "points": [
+    {
+     "x": 44.0,
+     "y": 244.0
+    },
+    {
+     "x": -13.0,
+     "y": 244.0
+    },
+    {
+     "x": -13.0,
+     "y": -18.0
+    },
+    {
+     "x": 44.0,
+     "y": -18.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w5",
+   "from": {
+    "type": "hole",
+    "hole": "a4"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "tp3"
+   },
+   "color": "#d62f2f",
+   "points": [],
+   "curved": false
+  },
+  {
+   "id": "w6",
+   "from": {
+    "type": "hole",
+    "hole": "b10"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "tp9"
+   },
+   "color": "#d62f2f",
+   "points": [
+    {
+     "x": 114.0,
+     "y": 42.0
+    },
+    {
+     "x": 124.0,
+     "y": 42.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w7",
+   "from": {
+    "type": "hole",
+    "hole": "a7"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "tn8"
+   },
+   "color": "#262626",
+   "points": [
+    {
+     "x": 84.0,
+     "y": 38.0
+    },
+    {
+     "x": 114.0,
+     "y": 38.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w8",
+   "from": {
+    "type": "hole",
+    "hole": "j11"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn9"
+   },
+   "color": "#262626",
+   "points": [],
+   "curved": false
+  },
+  {
+   "id": "w9",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "D7"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "c6"
+   },
+   "color": "#f07c16",
+   "points": [
+    {
+     "x": -220.0,
+     "y": 250.0
+    },
+    {
+     "x": -18.0,
+     "y": 250.0
+    },
+    {
+     "x": -18.0,
+     "y": -24.0
+    },
+    {
+     "x": 74.0,
+     "y": -24.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w10",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "D6"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "c8"
+   },
+   "color": "#2f9e44",
+   "points": [
+    {
+     "x": -210.0,
+     "y": 232.0
+    },
+    {
+     "x": -23.0,
+     "y": 232.0
+    },
+    {
+     "x": -23.0,
+     "y": -30.0
+    },
+    {
+     "x": 94.0,
+     "y": -30.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w11",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "D5"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "c9"
+   },
+   "color": "#1c7ed6",
+   "points": [
+    {
+     "x": -200.0,
+     "y": 226.0
+    },
+    {
+     "x": -28.0,
+     "y": 226.0
+    },
+    {
+     "x": -28.0,
+     "y": -36.0
+    },
+    {
+     "x": 104.0,
+     "y": -36.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w12",
+   "from": {
+    "type": "hole",
+    "hole": "b5"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "a16"
+   },
+   "color": "#f5c400",
+   "points": [
+    {
+     "x": 64.0,
+     "y": 46.0
+    },
+    {
+     "x": 174.0,
+     "y": 46.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w13",
+   "from": {
+    "type": "hole",
+    "hole": "f17"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn14"
+   },
+   "color": "#262626",
+   "points": [],
+   "curved": false
+  },
+  {
+   "id": "w14",
+   "from": {
+    "type": "hole",
+    "hole": "h4"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "a19"
+   },
+   "color": "#7048e8",
+   "points": [
+    {
+     "x": 54.0,
+     "y": 97.0
+    },
+    {
+     "x": 204.0,
+     "y": 97.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w15",
+   "from": {
+    "type": "hole",
+    "hole": "f20"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn16"
+   },
+   "color": "#262626",
+   "points": [],
+   "curved": false
+  },
+  {
+   "id": "w16",
+   "from": {
+    "type": "hole",
+    "hole": "h5"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "a22"
+   },
+   "color": "#8d5524",
+   "points": [
+    {
+     "x": 64.0,
+     "y": 101.0
+    },
+    {
+     "x": 234.0,
+     "y": 101.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w17",
+   "from": {
+    "type": "hole",
+    "hole": "f23"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn19"
+   },
+   "color": "#262626",
+   "points": [],
+   "curved": false
+  },
+  {
+   "id": "w18",
+   "from": {
+    "type": "hole",
+    "hole": "h6"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "a25"
+   },
+   "color": "#868e96",
+   "points": [
+    {
+     "x": 74.0,
+     "y": 105.0
+    },
+    {
+     "x": 264.0,
+     "y": 105.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w19",
+   "from": {
+    "type": "hole",
+    "hole": "f26"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn21"
+   },
+   "color": "#262626",
+   "points": [],
+   "curved": false
+  },
+  {
+   "id": "w20",
+   "from": {
+    "type": "hole",
+    "hole": "h7"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "a28"
+   },
+   "color": "#f07c16",
+   "points": [
+    {
+     "x": 84.0,
+     "y": 109.0
+    },
+    {
+     "x": 294.0,
+     "y": 109.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w21",
+   "from": {
+    "type": "hole",
+    "hole": "f29"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn24"
+   },
+   "color": "#262626",
+   "points": [],
+   "curved": false
+  },
+  {
+   "id": "w22",
+   "from": {
+    "type": "hole",
+    "hole": "h8"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "a31"
+   },
+   "color": "#2f9e44",
+   "points": [
+    {
+     "x": 94.0,
+     "y": 113.0
+    },
+    {
+     "x": 324.0,
+     "y": 113.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w23",
+   "from": {
+    "type": "hole",
+    "hole": "f32"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn26"
+   },
+   "color": "#262626",
+   "points": [],
+   "curved": false
+  },
+  {
+   "id": "w24",
+   "from": {
+    "type": "hole",
+    "hole": "h9"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "a34"
+   },
+   "color": "#1c7ed6",
+   "points": [
+    {
+     "x": 104.0,
+     "y": 117.0
+    },
+    {
+     "x": 354.0,
+     "y": 117.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w25",
+   "from": {
+    "type": "hole",
+    "hole": "f35"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn29"
+   },
+   "color": "#262626",
+   "points": [],
+   "curved": false
+  },
+  {
+   "id": "w26",
+   "from": {
+    "type": "hole",
+    "hole": "h10"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "a37"
+   },
+   "color": "#7048e8",
+   "points": [
+    {
+     "x": 114.0,
+     "y": 121.0
+    },
+    {
+     "x": 384.0,
+     "y": 121.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w27",
+   "from": {
+    "type": "hole",
+    "hole": "f38"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn31"
+   },
+   "color": "#262626",
+   "points": [],
+   "curved": false
+  }
+ ]
+}

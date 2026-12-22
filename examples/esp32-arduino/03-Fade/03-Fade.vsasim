@@ -1,0 +1,124 @@
+{
+ "format": 2,
+ "breadboard": "half",
+ "parts": [
+  {
+   "id": "esp1",
+   "kind": "esp32-devkit",
+   "x": -300,
+   "y": 60,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "exampleSource": "esp32-arduino/03-Fade",
+    "codeLang": "cpp",
+    "code": "/*\n  Fading LED\n  Makes an LED slowly brighten and dim using PWM.\n\n  To run it on a real board, install the \"esp32\" board package by\n  Espressif in the Arduino IDE (Tools > Board > Boards Manager, search\n  \"esp32\"), choose the board \"ESP32 Dev Module\" and its COM port, and\n  press Upload. In VSA Simulator nothing needs to be installed: paste the\n  code in the Code tab and press Simulate.\n\n  The circuit:\n  - D13 (GPIO13) -> 220 ohm resistor -> LED anode (long leg)\n  - LED cathode (short leg) -> GND\n\n  The program also prints messages in the Serial Monitor, to show how a program can print text.\n\n  You can modify this code and save it with another file name to simulate in\n  VSA Simulator.\n\n  Written on 08 December 2026 by Prof. Dattaraj S. Vidyasagar\n  Modified on 10 December 2026 by Prof. Yash D. Vidyasagar\n\n  This example code is in the public domain.\n  For a great collection of example codes to simulate on VSA Simulator,\n  visit: https://github.com/dsvakola/VSA-Simulator\n  Or visit our official website: https://vsa.edu.in/\n  To check our collection of useful software, visit: https://github.com/dsvakola/software\n*/\n\nconst int LED_PIN = 13;\n\nvoid setup() {\n  Serial.begin(115200);\n  pinMode(LED_PIN, OUTPUT);\n}\n\nvoid loop() {\n  // analogWrite sets the brightness: 0 is off and 255 is full brightness.\n  Serial.println(\"LED getting brighter\");   // print a line in the Serial Monitor\n  for (int duty = 0; duty <= 255; duty += 5) {\n    analogWrite(LED_PIN, duty);\n    delay(30);\n  }\n  Serial.println(\"LED getting dimmer\");\n  for (int duty = 255; duty >= 0; duty -= 5) {\n    analogWrite(LED_PIN, duty);\n    delay(30);\n  }\n}\n"
+   }
+  },
+  {
+   "id": "r1",
+   "kind": "resistor",
+   "x": 114.0,
+   "y": 139.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "ohms": "220"
+   }
+  },
+  {
+   "id": "led1",
+   "kind": "led",
+   "x": 149.0,
+   "y": 84.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "color": "green"
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w2",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "GND.2"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn1"
+   },
+   "color": "#262626",
+   "points": [
+    {
+     "x": -260.0,
+     "y": -18.0
+    },
+    {
+     "x": -8.0,
+     "y": -18.0
+    },
+    {
+     "x": -8.0,
+     "y": 226.0
+    },
+    {
+     "x": 34.0,
+     "y": 226.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w3",
+   "from": {
+    "type": "hole",
+    "hole": "j15"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn12"
+   },
+   "color": "#262626",
+   "points": [],
+   "curved": false
+  },
+  {
+   "id": "w4",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "D13"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "j10"
+   },
+   "color": "#f07c16",
+   "points": [
+    {
+     "x": -250.0,
+     "y": -12.0
+    },
+    {
+     "x": -13.0,
+     "y": -12.0
+    },
+    {
+     "x": -13.0,
+     "y": 232.0
+    },
+    {
+     "x": 114.0,
+     "y": 232.0
+    }
+   ],
+   "curved": false
+  }
+ ]
+}
