@@ -948,11 +948,25 @@ pub(crate) fn run(
     dir: &Path,
     cancel: &AtomicBool,
 ) -> Result<(bool, String), BuildError> {
+    run_env(exe, args, dir, &[], cancel)
+}
+
+/// Runs a tool with extra environment variables; see `run`.
+pub(crate) fn run_env(
+    exe: &Path,
+    args: &[OsString],
+    dir: &Path,
+    env: &[(&str, OsString)],
+    cancel: &AtomicBool,
+) -> Result<(bool, String), BuildError> {
     if cancel.load(Ordering::Relaxed) {
         return Err(BuildError::Cancelled);
     }
     let mut cmd = Command::new(exe);
     cmd.args(args).current_dir(dir);
+    for (k, v) in env {
+        cmd.env(k, v);
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

@@ -4160,7 +4160,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vra-build"
-version = "0.9.5"
+version = "0.9.6"
 dependencies = [
  "lzma-rs",
  "ruzstd",
@@ -4171,7 +4171,7 @@ dependencies = [
 
 [[package]]
 name = "vra-core"
-version = "0.9.5"
+version = "0.9.6"
 dependencies = [
  "serde",
  "serde_json",
@@ -4180,7 +4180,7 @@ dependencies = [
 
 [[package]]
 name = "vsa-simulator"
-version = "0.9.5"
+version = "0.9.6"
 dependencies = [
  "serde",
  "serde_json",

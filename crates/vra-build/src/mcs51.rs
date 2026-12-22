@@ -6,7 +6,7 @@
 //! line, so that the line numbers of mistakes stay the same.
 
 use crate::asm51;
-use crate::avr::{io_err, run, Build, BuildError};
+use crate::avr::{io_err, run_env, Build, BuildError};
 use crate::diag::{Diagnostic, Severity};
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -149,7 +149,18 @@ fn build_c(o: &Options51) -> Result<Build, BuildError> {
         args.push(v.to_string().into());
     }
     args.push("main.c".into());
-    let (ok, out) = run(&exe, &args, o.work, o.cancel)?;
+    // The preprocessor looks for its helper (cc1) where SDCC's installer puts
+    // it; COMPILER_PATH and PATH make it look in the bundle's bin folder too.
+    let bin = b.join("bin");
+    let mut compiler_path = bin.clone().into_os_string();
+    compiler_path.push(std::path::MAIN_SEPARATOR_STR);
+    let mut path = bin.into_os_string();
+    if let Some(old) = std::env::var_os("PATH") {
+        path.push(if cfg!(windows) { ";" } else { ":" });
+        path.push(old);
+    }
+    let env = [("COMPILER_PATH", compiler_path), ("PATH", path)];
+    let (ok, out) = run_env(&exe, &args, o.work, &env, o.cancel)?;
     let mut d = parse(&out);
     if !ok || d.iter().any(|d| d.severity == Severity::Error) {
         if !d.iter().any(|d| d.severity == Severity::Error) {
