@@ -441,6 +441,10 @@ body.no-dock .dock { display: none; }
 .bb-shadow { fill: rgba(0, 0, 0, 0.14); }
 .bb-body { fill: #dadada; stroke: #c4c4c4; stroke-width: 0.5; }
 .bb-channel { fill: #cdcdcd; }
+/* A breadboard is grabbed by its plastic (holes start wires). */
+.breadboard .bb-body, .breadboard .bb-channel, .breadboard .bb-seam, .breadboard text { cursor: move; }
+.breadboard .bb-select { display: none; fill: none; stroke: #1e6fd9; stroke-width: 1.2; stroke-dasharray: 4 3; pointer-events: none; }
+.breadboard.selected .bb-select { display: inline; }
 .bb-seam { fill: #9e9e9e; }
 .bb-rail-pos { stroke: #e0201b; stroke-width: 0.9; }
 .bb-rail-neg { stroke: #2a5fd6; stroke-width: 0.9; }
@@ -615,7 +619,11 @@ body.simulating .code-run:hover { background: #b8261f; }
 .code-editor .cm-tooltip-lint { font-size: 12.5px; }
 body.building .code-check, body.building .code-run { opacity: 0.55; pointer-events: none; }
 .code-editor .cm-gutters { background: #f7f7f7; border-right: 1px solid #e2e2e2; color: #999; }
-.code-editor .cm-activeLine { background: #f3f9ff; }
+.code-editor .cm-activeLine { background: rgba(30, 111, 217, 0.06); }
+/* Selected text: a clear blue, whether or not the editor has the focus. */
+.code-editor .cm-editor .cm-scroller .cm-selectionLayer .cm-selectionBackground { background: #c9defa; }
+.code-editor .cm-editor.cm-focused .cm-scroller .cm-selectionLayer .cm-selectionBackground { background: #a9cbf7; }
+.code-editor .cm-content ::selection { background: transparent; }
 .code-editor .cm-activeLineGutter { background: #e8f1fb; color: #333; }
 .code-editor .cm-panels { font-size: 12.5px; }
 .code-editor .cm-panels input, .code-editor .cm-panels button { font-size: 12.5px; }

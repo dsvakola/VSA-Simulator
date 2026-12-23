@@ -7,7 +7,7 @@
 //  - Hover a hole or pin to light up everything connected to it.
 //  - Drag the end of a bendable leg (LED, resistor...) to stretch it, drag the
 //    middle of a leg to bend it. Alt+drag from a leg end draws a wire.
-import type { BreadboardLayout, Endpoint, Hole, PartDef, PlacedPart, SimResult, Wire } from "../api";
+import { holeName, splitHole, type BreadboardKind, type BreadboardLayout, type BreadboardPlacement, type Endpoint, type Hole, type PartDef, type PlacedPart, type SimResult, type Wire } from "../api";
 import type { Editor } from "../editor";
 import { key, partBounds, partTransform, pinLocal, pinWorld, toLocalPoint, type Point } from "../geometry";
 import { CONTROLS } from "./control";
@@ -77,6 +77,14 @@ type Drag =
   | { mode: "end"; id: string; end: "from" | "to"; moved: boolean; sx: number; sy: number }
   | { mode: "wire"; from: Endpoint; sx: number; sy: number; moved: boolean }
   | { mode: "press"; id: string }
+  | {
+      mode: "board";
+      id: string;
+      sx: number;
+      sy: number;
+      moved: boolean;
+      start: { board: Point; parts: Map<string, Point>; bends: Map<string, Point[]> };
+    }
   | { mode: "knob"; id: string; prop: string; start: number; sx: number; sy: number; moved: boolean }
   | { mode: "leg"; id: string; pin: string; index: number; points: Point[]; isEnd: boolean; moved: boolean; sx: number; sy: number };
 
@@ -85,6 +93,26 @@ const LEG_SNAP = 6;
 /** A pin within this distance (0.35 of the hole pitch) of a hole's centre sits
  *  in it, nearest hole first. The same as HOLE_REACH in vra-core's netlist. */
 const HOLE_REACH = 3.5;
+/** Holes sit 0.04 inch past the 0.1 inch grid lines (as Rust lays them out),
+ *  on every breadboard, since breadboards move in whole 0.1 inch steps. */
+const HOLE_OFFSET = 4;
+
+/** A breadboard with its layout, as placed on the workspace. */
+export interface PlacedBreadboard {
+  placement: BreadboardPlacement;
+  layout: BreadboardLayout;
+}
+
+/** The holes of every breadboard, in workspace units, strips numbered one
+ *  breadboard after another in list order (the same as the Rust netlist). */
+interface Boards {
+  holes: Hole[];
+  stripCount: number;
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
 
 export class Workspace {
   private readonly svg: SVGSVGElement;
@@ -93,7 +121,9 @@ export class Workspace {
   private readonly partsLayer: SVGGElement;
   private readonly wiresLayer: SVGGElement;
   private readonly overlay: SVGGElement;
-  private board: BreadboardLayout | null = null;
+  private board: Boards | null = null;
+  private boardNodes = new Map<string, SVGGElement>();
+  private boardShape = "";
   private holeNodes: SVGCircleElement[] = [];
   /** The hole or pin a wire or leg would connect to if dropped now. */
   private target: Element | null = null;
@@ -157,15 +187,50 @@ export class Workspace {
 
   // ---------- Breadboard ----------
 
-  setBreadboard(layout: BreadboardLayout): void {
-    this.board = layout;
-    this.bbLayer.replaceChildren();
-    this.holeNodes = [];
+  /** Shows the breadboards. Moving one only shifts its drawing; a change of
+   *  size or number redraws them all. */
+  setBreadboards(list: PlacedBreadboard[]): void {
+    const shape = list.map((b) => `${b.placement.id}:${b.placement.kind}`).join(",");
+    if (shape !== this.boardShape) {
+      this.boardShape = shape;
+      this.bbLayer.replaceChildren();
+      this.boardNodes.clear();
+      this.holeNodes = [];
+      for (const { placement, layout } of list) {
+        const g = this.drawBreadboard(layout, placement.id);
+        this.boardNodes.set(placement.id, g);
+        this.bbLayer.appendChild(g);
+      }
+    }
+    // Hole positions on the workspace.
+    const holes: Hole[] = [];
+    let strips = 0;
+    let box: Omit<Boards, "holes" | "stripCount"> | null = null;
+    for (const { placement: p, layout } of list) {
+      this.boardNodes.get(p.id)?.setAttribute("transform", `translate(${p.x} ${p.y})`);
+      for (const h of layout.holes) holes.push({ id: holeName(p.id, h.id), x: h.x + p.x, y: h.y + p.y, strip: h.strip + strips });
+      strips += layout.stripCount;
+      const b = { minX: p.x, minY: p.y, maxX: p.x + layout.width, maxY: p.y + layout.height };
+      box = box ? { minX: Math.min(box.minX, b.minX), minY: Math.min(box.minY, b.minY), maxX: Math.max(box.maxX, b.maxX), maxY: Math.max(box.maxY, b.maxY) } : b;
+    }
+    this.board = list.length && box ? { holes, stripCount: strips, ...box } : null;
     this.holeByKey.clear();
     this.holeById.clear();
-    this.stripHoles = Array.from({ length: layout.stripCount }, () => []);
+    this.stripHoles = Array.from({ length: strips }, () => []);
+    holes.forEach((h, i) => {
+      this.holeByKey.set(key(h.x, h.y), h);
+      this.holeById.set(h.id, i);
+      this.stripHoles[h.strip]?.push(i);
+    });
+    this.markSelectedBoard();
+    if (!this.fitted) this.fit();
+  }
 
-    const g = this.bbLayer;
+  /** One breadboard, in its own coordinates. `id` is null for the outline
+   *  that follows the pointer while one is dragged from the Parts bin. */
+  private drawBreadboard(layout: BreadboardLayout, id: string | null): SVGGElement {
+    const g = el("g", { class: "breadboard" });
+    if (id) g.dataset.bb = id;
     // Square corners and flat plastic, as in Fritzing.
     g.appendChild(el("rect", { x: 1.2, y: 1.6, width: layout.width, height: layout.height, class: "bb-shadow" }));
     g.appendChild(el("rect", { x: 0, y: 0, width: layout.width, height: layout.height, class: "bb-body" }));
@@ -192,17 +257,31 @@ export class Workspace {
       t.textContent = label.text;
       g.appendChild(t);
     }
-    layout.holes.forEach((h, i) => {
+    for (const h of layout.holes) {
       // A countersunk hole: shaded ring (dark top, light bottom) round a black centre.
       const node = el("circle", { cx: h.x, cy: h.y, r: 3.3, class: "bb-hole" });
-      node.dataset.hole = h.id;
-      this.holeNodes.push(node);
-      this.holeByKey.set(key(h.x, h.y), h);
-      this.holeById.set(h.id, i);
-      this.stripHoles[h.strip]?.push(i);
+      if (id) {
+        node.dataset.hole = holeName(id, h.id);
+        this.holeNodes.push(node);
+      }
       g.append(node, el("circle", { cx: h.x, cy: h.y, r: 1.75, class: "bb-hole-core" }));
-    });
-    if (!this.fitted) this.fit();
+    }
+    g.appendChild(el("rect", { x: -3, y: -3, width: layout.width + 6, height: layout.height + 6, class: "bb-select" }));
+    return g;
+  }
+
+  private markSelectedBoard(): void {
+    const sel = this.editor.selection;
+    for (const [id, g] of this.boardNodes) g.classList.toggle("selected", sel?.type === "breadboard" && sel.id === id);
+  }
+
+  /** How a hole is named to students: "a12", or "a12 on Half breadboard 2"
+   *  when there is more than one breadboard. */
+  private holeText(name: string): string {
+    const { board, hole } = splitHole(name);
+    if (this.editor.project.breadboards.length < 2) return hole;
+    const b = this.editor.breadboard(board);
+    return b ? `${hole} on ${this.editor.breadboardLabel(b)}` : hole;
   }
 
   // ---------- Drawing parts and wires ----------
@@ -246,6 +325,7 @@ export class Workspace {
       this.wiresLayer.appendChild(g);
     }
     this.markOccupiedHoles();
+    this.markSelectedBoard();
   }
 
   private partNode(p: PlacedPart, def: PartDef, selected: boolean): SVGGElement {
@@ -433,11 +513,11 @@ export class Workspace {
 
   fit(): void {
     const r = this.svg.getBoundingClientRect();
-    if (r.width === 0 || r.height === 0 || !this.board) return;
-    let minX = 0;
-    let minY = 0;
-    let maxX = this.board.width;
-    let maxY = this.board.height;
+    if (r.width === 0 || r.height === 0) return;
+    let minX = this.board?.minX ?? Infinity;
+    let minY = this.board?.minY ?? Infinity;
+    let maxX = this.board?.maxX ?? -Infinity;
+    let maxY = this.board?.maxY ?? -Infinity;
     for (const p of this.editor.project.parts) {
       const def = this.editor.defs.get(p.kind);
       if (!def) continue;
@@ -446,6 +526,12 @@ export class Workspace {
       minY = Math.min(minY, b.minY);
       maxX = Math.max(maxX, b.maxX);
       maxY = Math.max(maxY, b.maxY);
+    }
+    if (!Number.isFinite(minX)) {
+      minX = 0;
+      minY = 0;
+      maxX = 300;
+      maxY = 200;
     }
     const pad = 40;
     this.fitted = true;
@@ -498,12 +584,12 @@ export class Workspace {
     const probe: PlacedPart = { id: "", kind: def.kind, x, y, rotation: part.rotation, flipH: part.flipH, flipV: part.flipV, props: {} };
     if (part.legs) probe.legs = part.legs;
     const first = def.pins[0];
-    if (def.breadboardFriendly && first && this.board) {
+    if (def.breadboardFriendly && first) {
       const fp = pinWorld(probe, def, first.name);
       if (fp) {
         const pitch = 10;
         // Try the holes nearest the first pin; take the first where every pin fits.
-        const near = this.board.holes
+        const near = (this.board?.holes ?? [])
           .map((h) => ({ h, d: Math.hypot(h.x - fp.x, h.y - fp.y) }))
           .filter((c) => c.d < SNAP_REACH)
           .sort((a, b) => a.d - b.d);
@@ -519,8 +605,10 @@ export class Workspace {
           });
           if (allIn) return { x: sx, y: sy };
         }
-        // Not over the board: keep pins on the 0.1 inch grid anyway.
-        return { x: x + Math.round(fp.x / pitch) * pitch - fp.x, y: y + Math.round(fp.y / pitch) * pitch - fp.y };
+        // Not over a breadboard: keep pins on the holes' 0.1 inch grid anyway,
+        // so the part drops straight into holes when a breadboard comes under it.
+        const on = (v: number): number => Math.round((v - HOLE_OFFSET) / pitch) * pitch + HOLE_OFFSET;
+        return { x: x + on(fp.x) - fp.x, y: y + on(fp.y) - fp.y };
       }
     }
     return { x: Math.round(x / 10) * 10, y: Math.round(y / 10) * 10 };
@@ -645,7 +733,10 @@ export class Workspace {
       this.cancelWire();
       const wireId = target.closest<SVGGElement>("g.wire")?.dataset.wire;
       const partId = target.closest<SVGGElement>("g.part")?.dataset.part;
-      this.editor.select(wireId ? { type: "wire", id: wireId } : partId ? { type: "part", id: partId } : null);
+      const bbId = target.closest<SVGGElement>("g.breadboard")?.dataset.bb;
+      this.editor.select(
+        wireId ? { type: "wire", id: wireId } : partId ? { type: "part", id: partId } : bbId ? { type: "breadboard", id: bbId } : null,
+      );
       this.events.onContextMenu(e.clientX, e.clientY);
       return;
     }
@@ -724,8 +815,77 @@ export class Workspace {
       this.svg.setPointerCapture(e.pointerId);
       return;
     }
+    const bbId = target.closest<SVGGElement>("g.breadboard")?.dataset.bb;
+    const bb = bbId ? this.editor.breadboard(bbId) : undefined;
+    if (bb) {
+      this.editor.select({ type: "breadboard", id: bb.id });
+      this.editor.checkpoint();
+      this.drag = { mode: "board", id: bb.id, sx: e.clientX, sy: e.clientY, moved: false, start: this.carried(bb) };
+      this.svg.setPointerCapture(e.pointerId);
+      this.events.onStatus(`${this.editor.breadboardLabel(bb)} selected. Drag to move it with the parts on it; Delete removes it.`);
+      return;
+    }
     this.editor.select(null);
     this.startPan(e);
+  }
+
+  /** What moves with a breadboard: the parts plugged into it, and the bends
+   *  of wires whose both ends move with it. */
+  private carried(bb: BreadboardPlacement): { board: Point; parts: Map<string, Point>; bends: Map<string, Point[]> } {
+    const parts = new Map<string, Point>();
+    for (const [pin, hole] of Object.entries(this.editor.connections?.pinHoles ?? {})) {
+      if (splitHole(hole).board !== bb.id) continue;
+      const p = this.editor.part(pin.slice(0, pin.lastIndexOf(":")));
+      if (p) parts.set(p.id, { x: p.x, y: p.y });
+    }
+    const moves = (e: Endpoint): boolean => (e.type === "hole" ? splitHole(e.hole).board === bb.id : parts.has(e.part));
+    const bends = new Map<string, Point[]>();
+    for (const w of this.editor.project.wires) {
+      if (w.points?.length && moves(w.from) && moves(w.to)) bends.set(w.id, w.points.map((q) => ({ ...q })));
+    }
+    return { board: { x: bb.x, y: bb.y }, parts, bends };
+  }
+
+  /** Starts placing a breadboard picked in the Parts bin, as beginPlace does for parts. */
+  beginPlaceBreadboard(kind: BreadboardKind, layout: BreadboardLayout, e: PointerEvent): void {
+    const start = { x: e.clientX, y: e.clientY };
+    let dragging = false;
+    let ghost: SVGGElement | null = null;
+    // Corner of the breadboard for the pointer at (x, y): centred, on the 0.1 inch grid.
+    const corner = (w: Point): Point => ({ x: Math.round((w.x - layout.width / 2) / 10) * 10, y: Math.round((w.y - layout.height / 2) / 10) * 10 });
+    const inside = (ev: PointerEvent): boolean => {
+      const r = this.svg.getBoundingClientRect();
+      return ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+    };
+    const move = (ev: PointerEvent): void => {
+      if (!dragging && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) > 4) {
+        dragging = true;
+        ghost = this.drawBreadboard(layout, null);
+        ghost.classList.add("ghost");
+        this.overlay.appendChild(ghost);
+        document.body.classList.add("placing");
+      }
+      if (ghost) {
+        const c = corner(this.toWorld(ev.clientX, ev.clientY));
+        ghost.setAttribute("transform", `translate(${c.x} ${c.y})`);
+        ghost.style.display = inside(ev) ? "" : "none";
+      }
+    };
+    const up = (ev: PointerEvent): void => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      document.body.classList.remove("placing");
+      ghost?.remove();
+      let at: Point | null = null;
+      if (!dragging) at = corner(this.viewCentre());
+      else if (inside(ev)) at = corner(this.toWorld(ev.clientX, ev.clientY));
+      if (at) {
+        const b = this.editor.addBreadboard(kind, at.x, at.y);
+        if (b) this.events.onStatus(`${this.editor.breadboardLabel(b)} added. Drag it by its edge to move it; Delete removes it.`);
+      }
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
   }
 
   /** Pointer down on a wire: drag its end, drag a bend, or add a new bend. */
@@ -952,6 +1112,14 @@ export class Workspace {
       this.dragEnd(d.id, d.end, this.toWorld(e.clientX, e.clientY));
       return;
     }
+    if (d.mode === "board") {
+      // Whole 0.1 inch steps, so the holes stay on the grid of the others.
+      const dx = Math.round((e.clientX - d.sx) / this.zoom / 10) * 10;
+      const dy = Math.round((e.clientY - d.sy) / this.zoom / 10) * 10;
+      const b = this.editor.breadboard(d.id);
+      if (b && (b.x !== d.start.board.x + dx || b.y !== d.start.board.y + dy)) this.editor.moveBreadboard(d.id, dx, dy, d.start);
+      return;
+    }
     const p = this.editor.part(d.id);
     const def = p ? this.editor.defs.get(p.kind) : undefined;
     if (!p || !def) return;
@@ -1003,7 +1171,7 @@ export class Workspace {
       this.cancelWire();
       return;
     }
-    if (d.mode === "move") {
+    if (d.mode === "move" || d.mode === "board") {
       if (d.moved) this.editor.endMove();
       else this.editor.dropCheckpoint();
     } else if (d.mode === "bend") {
@@ -1123,7 +1291,7 @@ export class Workspace {
     if (endpoint.type === "hole") {
       const i = this.holeById.get(endpoint.hole);
       strip = i === undefined ? undefined : this.board?.holes[i]?.strip;
-      title = `Hole ${endpoint.hole}`;
+      title = `Hole ${this.holeText(endpoint.hole)}`;
     } else {
       pinKey = `${endpoint.part}:${endpoint.pin}`;
       const p = this.editor.part(endpoint.part);
@@ -1132,7 +1300,7 @@ export class Workspace {
       const short = endpoint.pin.replace(/\.\d+$/, "");
       title = `${p ? this.editor.label(p) : endpoint.part} pin ${short}${full && full !== short ? `: ${full}` : ""}`;
       const hole = conn?.pinHoles[pinKey];
-      if (hole) title += ` (in hole ${hole})`;
+      if (hole) title += ` (in hole ${this.holeText(hole)})`;
     }
     const net = conn?.nets.find((n) => (pinKey ? n.pins.includes(pinKey) : strip !== undefined && n.strips.includes(strip)));
     const strips = net ? net.strips : strip !== undefined ? [strip] : [];

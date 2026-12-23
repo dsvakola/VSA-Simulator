@@ -28,6 +28,9 @@ pub enum BreadboardKind {
     /// Two half breadboards joined along their long side with the power
     /// rails between them removed: room for wide boards such as the ESP32.
     Double,
+    /// Two full breadboards joined the same way: room for wide boards with
+    /// many pins, such as the ATmega128 development board.
+    DoubleFull,
     /// No breadboard: parts are wired to each other directly.
     None,
 }
@@ -35,7 +38,7 @@ pub enum BreadboardKind {
 impl BreadboardKind {
     fn columns(self) -> u32 {
         match self {
-            BreadboardKind::Full => 63,
+            BreadboardKind::Full | BreadboardKind::DoubleFull => 63,
             BreadboardKind::Half | BreadboardKind::Double => 30,
             BreadboardKind::Mini => 17,
             BreadboardKind::None => 0,
@@ -48,7 +51,7 @@ impl BreadboardKind {
 
     /// Number of boards stacked one above the other.
     fn sections(self) -> usize {
-        if self == BreadboardKind::Double {
+        if matches!(self, BreadboardKind::Double | BreadboardKind::DoubleFull) {
             2
         } else {
             1
@@ -314,6 +317,67 @@ fn add_rail(
     *strip += 1;
 }
 
+/// One breadboard placed on the workspace. A project can hold several, of any
+/// size, each moved on its own. Positions stay on the 0.1 inch grid, so the
+/// holes of every breadboard line up with each other and with part pins.
+#[derive(Debug, Clone, PartialEq, serde::Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BreadboardPlacement {
+    pub id: String,
+    pub kind: BreadboardKind,
+    pub x: f32,
+    pub y: f32,
+}
+
+/// Id of the first breadboard. Its holes keep their plain names (`a12`), as
+/// in projects made before several breadboards were possible; the holes of
+/// any other breadboard are named after it, for example `bb2:a12`.
+pub const FIRST_BOARD: &str = "bb1";
+
+/// The name of a hole of breadboard `board` on the workspace.
+pub fn hole_name(board: &str, hole: &str) -> String {
+    if board == FIRST_BOARD {
+        hole.to_string()
+    } else {
+        format!("{board}:{hole}")
+    }
+}
+
+/// The holes of every breadboard on the workspace, in workspace units, with
+/// strips numbered one breadboard after another in list order.
+#[derive(Debug, Clone, Default)]
+pub struct Breadboards {
+    pub holes: Vec<Hole>,
+    pub strip_count: u32,
+    index: std::collections::HashMap<String, usize>,
+}
+
+impl Breadboards {
+    pub fn new(placed: &[BreadboardPlacement]) -> Self {
+        let mut all = Breadboards::default();
+        for b in placed {
+            let layout = BreadboardLayout::new(b.kind);
+            for h in &layout.holes {
+                let id = hole_name(&b.id, &h.id);
+                all.index.insert(id.clone(), all.holes.len());
+                all.holes.push(Hole {
+                    id,
+                    x: h.x + b.x,
+                    y: h.y + b.y,
+                    strip: h.strip + all.strip_count,
+                });
+            }
+            all.strip_count += layout.strip_count;
+        }
+        all
+    }
+
+    /// Finds a hole by its workspace name.
+    pub fn hole(&self, id: &str) -> Option<&Hole> {
+        self.index.get(id).and_then(|&i| self.holes.get(i))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -365,6 +429,7 @@ mod tests {
             BreadboardKind::Half,
             BreadboardKind::Mini,
             BreadboardKind::Double,
+            BreadboardKind::DoubleFull,
         ] {
             let b = BreadboardLayout::new(kind);
             let mut ids: Vec<&str> = b.holes.iter().map(|h| h.id.as_str()).collect();
@@ -399,5 +464,41 @@ mod tests {
         // Header rows 0.9 inch apart fit rows h and l.
         let (h, l) = (b.hole("h3").map(|x| x.y), b.hole("l3").map(|x| x.y));
         assert_eq!(l.zip(h).map(|(l, h)| l - h), Some(90.0));
+    }
+
+    #[test]
+    fn several_breadboards_keep_their_own_strips() {
+        let placed = [
+            BreadboardPlacement {
+                id: "bb1".into(),
+                kind: BreadboardKind::Half,
+                x: 0.0,
+                y: 0.0,
+            },
+            BreadboardPlacement {
+                id: "bb2".into(),
+                kind: BreadboardKind::Mini,
+                x: 400.0,
+                y: 0.0,
+            },
+        ];
+        let all = Breadboards::new(&placed);
+        let a = all.hole("a1").expect("first board keeps plain names");
+        let b = all.hole("bb2:a1").expect("second board is named");
+        assert_eq!(b.x - a.x, 400.0);
+        assert_ne!(a.strip, b.strip);
+        assert_eq!(all.hole("bb2:e1").map(|h| h.strip), Some(b.strip));
+        let half = BreadboardLayout::new(BreadboardKind::Half);
+        let mini = BreadboardLayout::new(BreadboardKind::Mini);
+        assert_eq!(all.strip_count, half.strip_count + mini.strip_count);
+        assert_eq!(all.holes.len(), half.holes.len() + mini.holes.len());
+    }
+
+    #[test]
+    fn double_full_board_has_63_columns_in_two_halves() {
+        let b = BreadboardLayout::new(BreadboardKind::DoubleFull);
+        assert!(b.hole("t63").is_some());
+        assert!(b.connected("k40", "o40"));
+        assert!(!b.connected("j40", "k40"));
     }
 }

@@ -28,6 +28,7 @@ import {
   startupProject,
   PROGRAM_BOARDS,
   type BreadboardKind,
+  type BreadboardLayout,
   type ExampleBoard,
   type PartDef,
   type PlacedPart,
@@ -76,10 +77,11 @@ const WIRE_COLORS: Array<[string, string]> = [
 ];
 
 const BREADBOARDS: Array<[BreadboardKind, string]> = [
-  ["full", "Full breadboard (63 columns)"],
-  ["half", "Half breadboard (30 columns)"],
-  ["mini", "Mini breadboard (17 columns)"],
-  ["double", "Double breadboard, for ESP boards (two halves joined)"],
+  ["full", "Full breadboard (830 points, 63 columns)"],
+  ["half", "Half breadboard (400 points, 30 columns)"],
+  ["mini", "Mini breadboard (170 points, 17 columns)"],
+  ["double", "Double breadboard (two halves joined, for ESP and development boards)"],
+  ["doubleFull", "Double full breadboard (two full boards joined, for wide boards)"],
   ["none", "No breadboard (wire parts directly)"],
 ];
 
@@ -135,7 +137,7 @@ function shell(): void {
       ${tb("tb-rot-right", icons.rotate, "Rotate", "Rotate 90° clockwise (Ctrl+R)")}
       ${tb("tb-flip-h", icons.flipH, "Flip", "Flip horizontal")}
       ${tb("tb-flip-v", icons.flipV, "Flip", "Flip vertical")}
-      ${tb("tb-delete", icons.trash, "Delete", "Delete the selected part or wire (Del)")}
+      ${tb("tb-delete", icons.trash, "Delete", "Delete the selected part, wire or breadboard (Del)")}
       <div class="tb-sep"></div>
       <button class="sim-toggle" id="btn-sim" title="Start or stop the simulation (F5)">${icons.simulate}<span>Simulate</span></button>
       <div class="routing" id="routing"></div>
@@ -171,7 +173,7 @@ const SHORTCUTS: Array<[string, string]> = [
   ["Ctrl+N / Ctrl+O / Ctrl+S", "New, open, save project"],
   ["Ctrl+Z / Ctrl+Y", "Undo, redo"],
   ["Ctrl+D", "Duplicate the selected part"],
-  ["Delete", "Delete the selected part or wire"],
+  ["Delete", "Delete the selected part, wire or breadboard"],
   ["Ctrl+R or R", "Rotate 90° clockwise"],
   ["Ctrl+Shift+R", "Rotate 90° anticlockwise"],
   ["Ctrl+Alt+R", "Rotate 45° clockwise"],
@@ -190,6 +192,13 @@ async function main(): Promise<void> {
   let parts: PartDef[] = [];
   try {
     parts = await getCatalogue();
+  } catch (e) {
+    showError(errorText(e));
+  }
+  // The layout of every breadboard size, fetched once.
+  const layouts = new Map<BreadboardKind, BreadboardLayout>();
+  try {
+    for (const [k] of BREADBOARDS) if (k !== "none") layouts.set(k, await getBreadboardLayout(k));
   } catch (e) {
     showError(errorText(e));
   }
@@ -215,21 +224,34 @@ async function main(): Promise<void> {
     },
   });
   let closed = false;
-  buildPalette($("#palette"), parts, (kind, e, props) => {
-    if (!closed) workspace.beginPlace(kind, e, props);
-  });
+  buildPalette(
+    $("#palette"),
+    parts,
+    (kind, e, props) => {
+      if (!closed) workspace.beginPlace(kind, e, props);
+    },
+    BREADBOARDS.flatMap(([k, n]) => {
+      const layout = layouts.get(k);
+      return layout ? [{ kind: k, name: n.replace(/ \(.*$/, ""), title: n, layout }] : [];
+    }),
+    (kind, e) => {
+      const layout = layouts.get(kind);
+      if (!closed && layout) workspace.beginPlaceBreadboard(kind, layout, e);
+    },
+  );
 
-  let shownBoard: BreadboardKind | null = null;
+  let shownBoards = "";
   const syncBreadboard = async (): Promise<void> => {
-    const kind = editor.project.breadboard;
-    if (kind === shownBoard) return;
-    shownBoard = kind;
-    try {
-      workspace.setBreadboard(await getBreadboardLayout(kind));
-      workspace.render();
-    } catch (e) {
-      showError(errorText(e));
-    }
+    const now = JSON.stringify(editor.project.breadboards);
+    if (now === shownBoards) return;
+    shownBoards = now;
+    workspace.setBreadboards(
+      editor.project.breadboards.flatMap((placement) => {
+        const layout = layouts.get(placement.kind);
+        return layout ? [{ placement, layout }] : [];
+      }),
+    );
+    workspace.render();
   };
 
   const win = getCurrentWindow();
@@ -934,7 +956,7 @@ async function main(): Promise<void> {
     }
   };
 
-  const blank = (): ReturnType<typeof newProject> => ({ ...newProject(), breadboard: prefs.breadboard });
+  const blank = (): ReturnType<typeof newProject> => newProject(prefs.breadboard);
 
   /** After File > Close the work area is empty until File > New or File > Open. */
   const setClosed = (on: boolean): void => {
@@ -1192,10 +1214,28 @@ async function main(): Promise<void> {
       { label: "Delete wire", shortcut: "Del", enabled: hasWire, action: deleteSelected },
     ];
   };
-  const removeBreadboard = (): void => {
-    editor.setBreadboard("none");
-    setStatus("Breadboard deleted. Wire the parts to each other directly. View > Breadboard brings one back; Undo also works.");
+  /** The breadboard that Delete breadboard and the size menu work on: the
+   *  selected one, or the only one. */
+  const targetBoard = (): string | null => {
+    const sel = editor.selection;
+    if (sel?.type === "breadboard") return sel.id;
+    return editor.project.breadboards.length === 1 ? (editor.project.breadboards[0]?.id ?? null) : null;
   };
+  const removeBreadboard = (): void => {
+    const id = targetBoard();
+    const what = id ? editor.deleteBreadboard(id) : null;
+    if (what) setStatus(`${what} deleted. Its wires went too; the parts stayed. Ctrl+Z brings it back.`);
+  };
+  const breadboardItems = (): MenuItem[] => [
+    ...BREADBOARDS.filter(([k]) => k !== "none").map(
+      ([k, n]): MenuItem => ({
+        label: n,
+        checked: () => editor.breadboard(targetBoard() ?? "")?.kind === k,
+        enabled: () => !closed && (targetBoard() !== null || editor.project.breadboards.length === 0),
+        action: () => editor.setBreadboard(k),
+      }),
+    ),
+  ];
   const viewItems = (): MenuItem[] => [
     { label: "Breadboard view", shortcut: "Ctrl+1", checked: () => $("#tab-bb").classList.contains("active"), action: () => showTab(false) },
     { label: "Code view", checked: () => $("#tab-code").classList.contains("active"), action: () => showTab(true) },
@@ -1210,12 +1250,8 @@ async function main(): Promise<void> {
       checked: () => !document.body.classList.contains("no-grid"),
       action: () => updatePrefs({ showGrid: !prefs.showGrid }),
     },
-    {
-      label: "Breadboard",
-      submenu: () =>
-        BREADBOARDS.map(([k, n]) => ({ label: n, checked: () => editor.project.breadboard === k, action: () => editor.setBreadboard(k) })),
-    },
-    { label: "Delete breadboard", enabled: () => !closed && editor.project.breadboard !== "none", action: removeBreadboard },
+    { label: "Breadboard size", submenu: breadboardItems },
+    { label: "Delete breadboard", enabled: () => !closed && targetBoard() !== null, action: removeBreadboard },
     "-",
     { label: "Serial Monitor", shortcut: "Ctrl+Shift+M", checked: serialShown, action: () => toggleSerial() },
     { label: "Parts bin", checked: () => paneShown("parts"), action: () => togglePane("parts") },
@@ -1260,7 +1296,7 @@ async function main(): Promise<void> {
         "-",
         { label: "Duplicate", shortcut: "Ctrl+D", enabled: hasPart, action: duplicate },
         { label: "Delete", shortcut: "Del", enabled: () => editor.selection !== null, action: deleteSelected },
-        { label: "Delete breadboard", enabled: () => !closed && editor.project.breadboard !== "none", action: removeBreadboard },
+        { label: "Delete breadboard", enabled: () => !closed && targetBoard() !== null, action: removeBreadboard },
         "-",
         { label: "Select none", shortcut: "Esc", enabled: () => editor.selection !== null, action: () => editor.select(null) },
         "-",
@@ -1301,6 +1337,8 @@ async function main(): Promise<void> {
     const sel = editor.selection;
     if (sel?.type === "part") showContextMenu(partItems(), x, y);
     else if (sel?.type === "wire") showContextMenu(wireItems(), x, y);
+    else if (sel?.type === "breadboard")
+      showContextMenu([...breadboardItems(), "-", { label: "Delete breadboard", shortcut: "Del", action: removeBreadboard }], x, y);
     else showContextMenu(viewItems(), x, y);
   };
 

@@ -2,7 +2,7 @@
 // Rust structs (camelCase on both sides).
 import { Channel, invoke } from "@tauri-apps/api/core";
 
-export type BreadboardKind = "full" | "half" | "mini" | "double" | "none";
+export type BreadboardKind = "full" | "half" | "mini" | "double" | "doubleFull" | "none";
 export type RailPolarity = "positive" | "negative";
 
 export interface Hole {
@@ -132,9 +132,31 @@ export interface Point {
   y: number;
 }
 
+/** One breadboard on the workspace. Its position stays on the 0.1 inch grid. */
+export interface BreadboardPlacement {
+  id: string;
+  kind: BreadboardKind;
+  x: number;
+  y: number;
+}
+
+/** Id of the first breadboard: its holes keep plain names (a12); the holes of
+ *  any other breadboard are named after it (bb2:a12). The same rule as in Rust. */
+export const FIRST_BOARD = "bb1";
+
+export const holeName = (board: string, hole: string): string => (board === FIRST_BOARD ? hole : `${board}:${hole}`);
+
+/** The breadboard a hole name belongs to, and its printed name on that board. */
+export function splitHole(name: string): { board: string; hole: string } {
+  const i = name.indexOf(":");
+  return i < 0 ? { board: FIRST_BOARD, hole: name } : { board: name.slice(0, i), hole: name.slice(i + 1) };
+}
+
 export interface Project {
   format: number;
+  /** The one breadboard of a project saved before format 3 ("none" since). */
   breadboard: BreadboardKind;
+  breadboards: BreadboardPlacement[];
   parts: PlacedPart[];
   wires: Wire[];
 }

@@ -414,7 +414,7 @@ export class CodeView {
       this.applyMessages();
     }
     const note = this.$(".code-note");
-    if (b.props.code === undefined && b.props.program) {
+    if (effectiveCode(b) === null) {
       note.hidden = false;
       note.textContent =
         "This board has a program from an older version of VSA Simulator, without its code. It still runs. Type or paste code here to replace it.";

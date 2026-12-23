@@ -1,6 +1,6 @@
 // The parts palette on the left, built from the Rust parts catalogue.
 // Drag a tile onto the workspace, or click it to drop it in the middle.
-import type { Category, PartDef } from "../api";
+import type { BreadboardKind, BreadboardLayout, Category, PartDef } from "../api";
 import { icons } from "./icons";
 import { LED_COLORS, paletteIcon } from "./parts";
 
@@ -30,10 +30,32 @@ const GROUPS: Array<{ title: string; categories: Category[]; extra?: string[] }>
   { title: "Logic", categories: ["logic"] },
 ];
 
+/** A breadboard size offered in the Parts bin. */
+export interface BreadboardTile {
+  kind: BreadboardKind;
+  name: string;
+  title: string;
+  layout: BreadboardLayout;
+}
+
+/** A small picture of a breadboard: plastic, centre channels, rails and holes. */
+function breadboardIcon(l: BreadboardLayout): string {
+  let s = `<rect x="0" y="0" width="${l.width}" height="${l.height}" fill="#e9e9e6" stroke="#b9b9b4" stroke-width="2"/>`;
+  for (const y of [l.channelY, ...(l.moreChannels ?? [])]) s += `<rect x="0" y="${y}" width="${l.width}" height="${l.channelHeight}" fill="#cfcfca"/>`;
+  for (const r of l.rails) s += `<line x1="14" x2="${l.width - 14}" y1="${r.lineY}" y2="${r.lineY}" stroke="${r.polarity === "positive" ? "#d33" : "#36c"}" stroke-width="2"/>`;
+  let holes = "";
+  for (const h of l.holes) holes += `M${h.x - 2} ${h.y}h4`;
+  s += `<path d="${holes}" stroke="#555" stroke-width="4"/>`;
+  const m = 6;
+  return `<svg viewBox="${-m} ${-m} ${l.width + m * 2} ${l.height + m * 2}" width="44" height="40" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${s}</svg>`;
+}
+
 export function buildPalette(
   host: HTMLElement,
   parts: PartDef[],
   onPick: (kind: string, e: PointerEvent, props: Record<string, string>) => void,
+  breadboards: BreadboardTile[] = [],
+  onPickBreadboard: (kind: BreadboardKind, e: PointerEvent) => void = () => undefined,
 ): void {
   host.innerHTML = `
     <div class="palette-search">
@@ -44,6 +66,28 @@ export function buildPalette(
   const list = host.querySelector<HTMLDivElement>(".palette-groups");
   const search = host.querySelector<HTMLInputElement>("input");
   if (!list || !search) return;
+
+  if (breadboards.length) {
+    const section = document.createElement("section");
+    section.className = "palette-group";
+    section.innerHTML = `<h3>${icons.chevron}<span>Breadboards</span></h3><div class="palette-grid"></div>`;
+    section.querySelector("h3")?.addEventListener("click", () => section.classList.toggle("collapsed"));
+    const grid = section.querySelector<HTMLDivElement>(".palette-grid");
+    for (const b of breadboards) {
+      const tile = document.createElement("button");
+      tile.className = "part-tile";
+      tile.title = `${b.title}: drag onto the workspace`;
+      tile.dataset.name = `${b.title} breadboard`.toLowerCase();
+      tile.innerHTML = `${breadboardIcon(b.layout)}<span>${b.name}</span>`;
+      tile.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        onPickBreadboard(b.kind, e);
+      });
+      grid?.appendChild(tile);
+    }
+    list.appendChild(section);
+  }
 
   for (const g of GROUPS) {
     const members = parts.filter((p) => g.categories.includes(p.category) || g.extra?.includes(p.kind));

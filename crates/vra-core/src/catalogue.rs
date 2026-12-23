@@ -666,13 +666,15 @@ pub fn catalogue() -> Vec<PartDef> {
     ));
 
     // ---- Development boards: chip, crystal and its capacitors, reset button and
-    // power LED on one board, powered from USB (5 V) while simulating. ----
+    // power LED on one board, powered from USB (5 V) while simulating. Male
+    // header pins along both long edges, 0.9 inch apart: the board plugs into
+    // rows h and l of a double breadboard, leaving rows f-g and m-o free. ----
     parts.push(PartDef {
         kind: "dev-8051",
         name: "8051 development board",
         category: Category::Boards,
         width: 220.0,
-        height: 120.0,
+        height: 100.0,
         pins: two_rows(
             &[
                 "P0.0", "P0.1", "P0.2", "P0.3", "P0.4", "P0.5", "P0.6", "P0.7", "P2.0", "P2.1",
@@ -683,18 +685,18 @@ pub fn catalogue() -> Vec<PartDef> {
                 "P3.2", "P3.3", "P3.4", "P3.5", "P3.6", "P3.7", "RST", "GND.2",
             ],
             20.0,
-            10.0,
-            110.0,
+            5.0,
+            95.0,
         ),
         joined: vec![vec!["GND.1", "GND.2"]],
-        breadboard_friendly: false,
+        breadboard_friendly: true,
     });
     parts.push(PartDef {
         kind: "dev-atmega8",
         name: "ATmega8 development board",
         category: Category::Boards,
         width: 200.0,
-        height: 120.0,
+        height: 100.0,
         pins: two_rows(
             &[
                 "PD0", "PD1", "PD2", "PD3", "PD4", "PD5", "PD6", "PD7", "PB0", "PB1", "PB2", "PB3",
@@ -702,18 +704,18 @@ pub fn catalogue() -> Vec<PartDef> {
             ],
             &["PC0", "PC1", "PC2", "PC3", "PC4", "PC5", "RESET", "GND.2"],
             20.0,
-            10.0,
-            110.0,
+            5.0,
+            95.0,
         ),
         joined: vec![vec!["GND.1", "GND.2"]],
-        breadboard_friendly: false,
+        breadboard_friendly: true,
     });
     parts.push(PartDef {
         kind: "dev-atmega16",
         name: "ATmega16/32 development board",
         category: Category::Boards,
         width: 220.0,
-        height: 120.0,
+        height: 100.0,
         pins: two_rows(
             &[
                 "PA0", "PA1", "PA2", "PA3", "PA4", "PA5", "PA6", "PA7", "PB0", "PB1", "PB2", "PB3",
@@ -724,18 +726,18 @@ pub fn catalogue() -> Vec<PartDef> {
                 "PD4", "PD5", "PD6", "PD7", "RESET", "GND.2",
             ],
             20.0,
-            10.0,
-            110.0,
+            5.0,
+            95.0,
         ),
         joined: vec![vec!["GND.1", "GND.2"]],
-        breadboard_friendly: false,
+        breadboard_friendly: true,
     });
     parts.push(PartDef {
         kind: "dev-atmega128",
         name: "ATmega128 development board",
         category: Category::Boards,
         width: 340.0,
-        height: 130.0,
+        height: 100.0,
         pins: two_rows(
             &[
                 "PA0", "PA1", "PA2", "PA3", "PA4", "PA5", "PA6", "PA7", "PB0", "PB1", "PB2", "PB3",
@@ -748,11 +750,11 @@ pub fn catalogue() -> Vec<PartDef> {
                 "PG0", "PG1", "PG2", "PG3", "PG4", "RESET", "GND.2",
             ],
             20.0,
-            10.0,
-            120.0,
+            5.0,
+            95.0,
         ),
         joined: vec![vec!["GND.1", "GND.2"]],
-        breadboard_friendly: false,
+        breadboard_friendly: true,
     });
 
     // ---- Microcontroller chips ----

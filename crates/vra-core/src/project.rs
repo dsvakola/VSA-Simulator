@@ -1,18 +1,24 @@
 //! A student's project: the breadboard, the parts placed on or around it, and
 //! the jumper wires. Saved as JSON in a `.vsasim` file.
 
-use crate::breadboard::{BreadboardKind, BreadboardLayout, PITCH};
+use crate::breadboard::{BreadboardKind, BreadboardPlacement, Breadboards, FIRST_BOARD, PITCH};
 use crate::catalogue::{self, PartDef};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 
-pub const FILE_FORMAT_VERSION: u32 = 2;
+pub const FILE_FORMAT_VERSION: u32 = 3;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Project {
     pub format: u32,
+    /// The one breadboard of a project saved before format 3. Format 3 keeps
+    /// it as `none` and lists every breadboard in `breadboards`.
+    #[serde(default = "no_breadboard")]
     pub breadboard: BreadboardKind,
+    /// The breadboards on the workspace, drawn in this order.
+    #[serde(default)]
+    pub breadboards: Vec<BreadboardPlacement>,
     #[serde(default)]
     pub parts: Vec<PlacedPart>,
     #[serde(default)]
@@ -23,10 +29,35 @@ impl Default for Project {
     fn default() -> Self {
         Project {
             format: FILE_FORMAT_VERSION,
-            breadboard: BreadboardKind::Half,
+            breadboard: BreadboardKind::None,
+            breadboards: vec![BreadboardPlacement {
+                id: FIRST_BOARD.to_string(),
+                kind: BreadboardKind::Half,
+                x: 0.0,
+                y: 0.0,
+            }],
             parts: Vec::new(),
             wires: Vec::new(),
         }
+    }
+}
+
+fn no_breadboard() -> BreadboardKind {
+    BreadboardKind::None
+}
+
+/// The breadboards of a project: its list, or the single breadboard of a
+/// project saved before format 3, at the origin.
+pub fn breadboards(project: &Project) -> Vec<BreadboardPlacement> {
+    if project.breadboards.is_empty() && project.breadboard != BreadboardKind::None {
+        vec![BreadboardPlacement {
+            id: FIRST_BOARD.to_string(),
+            kind: project.breadboard,
+            x: 0.0,
+            y: 0.0,
+        }]
+    } else {
+        project.breadboards.clone()
     }
 }
 
@@ -135,6 +166,9 @@ pub fn transform(part: &PlacedPart, def: &PartDef, x: f32, y: f32) -> (f32, f32)
 }
 
 /// Brings a project saved by an older version up to date.
+/// Development boards whose header pins moved in format 3.
+const DEV_BOARDS: [&str; 4] = ["dev-8051", "dev-atmega8", "dev-atmega16", "dev-atmega128"];
+
 pub fn upgrade(mut project: Project) -> Project {
     if project.format < 2 {
         // Format 1 stored the corner of the turned box and allowed only quarter
@@ -154,8 +188,21 @@ pub fn upgrade(mut project: Project) -> Project {
                 p.y = cy - def.height / 2.0;
             }
         }
+        project.format = 2;
+    }
+    if project.format < 3 {
+        // Format 3 brought the header rows of the development boards 0.9 inch
+        // apart, to plug into a double breadboard as an ESP32 does. Keep the
+        // top row where it was.
+        for p in &mut project.parts {
+            if DEV_BOARDS.contains(&p.kind.as_str()) {
+                p.y += 5.0;
+            }
+        }
         project.format = FILE_FORMAT_VERSION;
     }
+    project.breadboards = breadboards(&project);
+    project.breadboard = BreadboardKind::None;
     crate::examples::attach_code(&mut project);
     project
 }
@@ -195,7 +242,7 @@ pub const HOLE_REACH: f32 = 0.35 * PITCH;
 
 /// Works out which pins and breadboard strips are joined.
 pub fn connections(project: &Project) -> Connections {
-    let board = BreadboardLayout::new(project.breadboard);
+    let board = Breadboards::new(&breadboards(project));
     let strips = board.strip_count as usize;
     let defs: HashMap<String, PartDef> = catalogue::catalogue()
         .into_iter()
@@ -347,6 +394,7 @@ pub fn validate(project: &Project) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::breadboard::BreadboardLayout;
 
     fn part(id: &str, kind: &str, x: f32, y: f32) -> PlacedPart {
         PlacedPart {
@@ -626,5 +674,97 @@ mod tests {
         bad.parts.pop();
         bad.format = 99;
         assert!(validate(&bad).is_err());
+    }
+
+    #[test]
+    fn development_boards_plug_into_a_double_breadboard() {
+        for (kind, board) in [
+            ("dev-8051", BreadboardKind::Double),
+            ("dev-atmega8", BreadboardKind::Double),
+            ("dev-atmega16", BreadboardKind::Double),
+            ("dev-atmega128", BreadboardKind::DoubleFull),
+        ] {
+            let layout = BreadboardLayout::new(board);
+            let h = layout.hole("h1").expect("hole");
+            let def = catalogue::find(kind).expect("kind");
+            let p = Project {
+                breadboards: vec![BreadboardPlacement {
+                    id: FIRST_BOARD.into(),
+                    kind: board,
+                    x: 0.0,
+                    y: 0.0,
+                }],
+                parts: vec![part("d1", kind, h.x - def.pins[0].x, h.y - def.pins[0].y)],
+                ..Default::default()
+            };
+            let c = connections(&p);
+            assert_eq!(
+                c.pin_holes.len(),
+                def.pins.len(),
+                "{kind}: every pin in a hole"
+            );
+            // Top row in row h, bottom row in row l: rows f-g and m-o stay free.
+            assert!(
+                c.pin_holes
+                    .values()
+                    .all(|h| h.starts_with('h') || h.starts_with('l')),
+                "{kind}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_second_breadboard_has_its_own_holes() {
+        let mut p = Project::default();
+        p.breadboards.push(BreadboardPlacement {
+            id: "bb2".into(),
+            kind: BreadboardKind::Mini,
+            x: 500.0,
+            y: 0.0,
+        });
+        let second = Breadboards::new(&p.breadboards);
+        let h = second.hole("bb2:a3").expect("hole");
+        let def = catalogue::find("resistor").expect("resistor");
+        p.parts.push(part(
+            "r1",
+            "resistor",
+            h.x - def.pins[0].x,
+            h.y - def.pins[0].y,
+        ));
+        p.wires.push(Wire {
+            id: "w1".into(),
+            from: Endpoint::Hole {
+                hole: "bb2:e3".into(),
+            },
+            to: Endpoint::Hole { hole: "a1".into() },
+            color: "red".into(),
+            points: vec![],
+            curved: false,
+        });
+        let c = connections(&p);
+        assert_eq!(c.pin_holes.get("r1:1").map(String::as_str), Some("bb2:a3"));
+        assert!(c.warnings.is_empty());
+        let net = net_of(&c, "r1:1").expect("net");
+        assert_eq!(
+            net.strips.len(),
+            2,
+            "joined to the first board's column 1 by the wire"
+        );
+    }
+
+    #[test]
+    fn old_projects_get_their_breadboard_listed() {
+        let old = Project {
+            format: 2,
+            breadboard: BreadboardKind::Full,
+            breadboards: vec![],
+            parts: vec![part("d1", "dev-8051", 0.0, 0.0)],
+            wires: vec![],
+        };
+        let new = upgrade(old);
+        assert_eq!(new.breadboard, BreadboardKind::None);
+        assert_eq!(new.breadboards.len(), 1);
+        assert_eq!(new.breadboards[0].kind, BreadboardKind::Full);
+        assert_eq!(new.parts[0].y, 5.0, "top header row stays where it was");
     }
 }

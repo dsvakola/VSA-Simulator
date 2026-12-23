@@ -37,7 +37,8 @@
 <h2>3. Building a circuit</h2>
 <p>Drag parts from the Parts bin, drop them on the breadboard, then join them with wires.</p>
 <p><b>The breadboard.</b> Each column of five holes (a to e, and f to j) is joined inside, like a real breadboard. The middle channel separates the two halves. The long red (+) and blue (−) rails along the edges are joined along their whole length. Point at a hole to see which holes are connected to it.</p>
-<p>Choose the breadboard from View &gt; Breadboard: full, half, mini, double (for wide ESP boards), or none. To build without a breadboard, use Edit &gt; Delete breadboard or right-click an empty spot. Undo brings it back.</p>
+<p><b>Breadboards are parts.</b> The Parts bin starts with five sizes: full (830 points), half (400 points), mini (170 points), double (two halves joined, for ESP32, ESP8266 and the 8051 and ATmega development boards) and double full (two full boards joined, for the ATmega128 development board). Drag as many as you need onto the workspace. Click a breadboard by its edge (not a hole) to select it: drag it to move it, and the parts plugged into it move with it. Press Delete to remove it; its wires go too, the parts stay, and Ctrl+Z brings it back. The Inspector, View &gt; Breadboard size and the right-click menu change its size.</p>
+<p><b>Development boards plug in.</b> The 8051 and ATmega development boards have their header pins 0.9 inch apart. Drop one on a double breadboard and every pin lands in a hole, in rows h and l (or i and m). The free holes above and below each pin (rows f and g, m to o) take the wires to LEDs, buttons and other parts.</p>
 <p><b>Placing parts.</b> Parts with legs drop straight into the holes. When you select a part, a green dot marks each connected pin and a red dot each free pin.</p>
 <ul>
 <li>Rotate: Ctrl+R, the toolbar, or right-click. Any angle can be typed in the Inspector.

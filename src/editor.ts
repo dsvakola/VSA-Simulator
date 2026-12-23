@@ -3,7 +3,10 @@
 import {
   errorText,
   getConnections,
+  FIRST_BOARD,
+  splitHole,
   type BreadboardKind,
+  type BreadboardPlacement,
   type Connections,
   type Endpoint,
   type PartDef,
@@ -13,14 +16,29 @@ import {
 } from "./api";
 import { normaliseAngle, type Point } from "./geometry";
 
-export type Selection = { type: "part"; id: string } | { type: "wire"; id: string } | null;
+export type Selection = { type: "part"; id: string } | { type: "wire"; id: string } | { type: "breadboard"; id: string } | null;
 
 const HISTORY_LIMIT = 200;
 
 /** Board settings that belong to the Code tab (kept when the circuit is undone). */
 const CODE_PROPS = ["code", "codeLang"];
 
-export const newProject = (): Project => ({ format: 2, breadboard: "half", parts: [], wires: [] });
+export const newProject = (kind: BreadboardKind = "half"): Project => ({
+  format: 3,
+  breadboard: "none",
+  breadboards: kind === "none" ? [] : [{ id: FIRST_BOARD, kind, x: 0, y: 0 }],
+  parts: [],
+  wires: [],
+});
+
+/** Names shown for each breadboard size. */
+export const BREADBOARD_NAMES: Record<Exclude<BreadboardKind, "none">, string> = {
+  full: "Full breadboard",
+  half: "Half breadboard",
+  mini: "Mini breadboard",
+  double: "Double breadboard",
+  doubleFull: "Double full breadboard",
+};
 
 const DEFAULT_PROPS: Record<string, Record<string, string>> = {
   led: { color: "red" },
@@ -152,6 +170,11 @@ export class Editor {
 
   load(project: Project, path: string | null, name: string): void {
     this.onLoad?.();
+    // Rust lists the breadboards of every project it opens; this covers any other source.
+    if (!Array.isArray(project.breadboards)) {
+      project.breadboards = project.breadboard && project.breadboard !== "none" ? [{ id: FIRST_BOARD, kind: project.breadboard, x: 0, y: 0 }] : [];
+      project.breadboard = "none";
+    }
     this.project = project;
     this.path = path;
     this.name = name;
@@ -306,6 +329,7 @@ export class Editor {
   deleteSelection(): string | null {
     const sel = this.selection;
     if (!sel) return null;
+    if (sel.type === "breadboard") return this.deleteBreadboard(sel.id);
     this.checkpoint();
     let what: string | null = null;
     if (sel.type === "part") {
@@ -419,13 +443,90 @@ export class Editor {
     this.changed();
   }
 
-  setBreadboard(kind: BreadboardKind): void {
-    if (this.project.breadboard === kind) return;
+  breadboard(id: string): BreadboardPlacement | undefined {
+    return this.project.breadboards.find((b) => b.id === id);
+  }
+
+  /** Name shown to students, for example "Half breadboard 2". */
+  breadboardLabel(b: BreadboardPlacement): string {
+    const name = b.kind === "none" ? "Breadboard" : BREADBOARD_NAMES[b.kind];
+    const n = this.project.breadboards.length > 1 ? b.id.replace(/^bb/, "") : "";
+    return `${name} ${n}`.trim();
+  }
+
+  /** Puts a new breadboard on the workspace at (x, y), on the 0.1 inch grid. */
+  addBreadboard(kind: BreadboardKind, x: number, y: number): BreadboardPlacement | null {
+    if (kind === "none") return null;
     this.checkpoint();
-    this.project.breadboard = kind;
-    // Without a breadboard, wire ends left in its holes have nowhere to go.
-    if (kind === "none") this.project.wires = this.project.wires.filter((w) => w.from.type !== "hole" && w.to.type !== "hole");
+    let n = 1;
+    const used = new Set(this.project.breadboards.map((b) => b.id));
+    while (used.has(`bb${n}`)) n++;
+    const b: BreadboardPlacement = { id: `bb${n}`, kind, x: Math.round(x / 10) * 10, y: Math.round(y / 10) * 10 };
+    this.project.breadboards.push(b);
+    this.selection = { type: "breadboard", id: b.id };
     this.changed();
+    return b;
+  }
+
+  /** Moves a breadboard during a drag, with the parts plugged into it and
+   *  the bends of wires that move with them. `start` holds where each of
+   *  them was when the drag began. Call checkpoint() first and endMove() at the end. */
+  moveBreadboard(
+    id: string,
+    dx: number,
+    dy: number,
+    start: { board: Point; parts: Map<string, Point>; bends: Map<string, Point[]> },
+  ): void {
+    const b = this.breadboard(id);
+    if (!b) return;
+    b.x = start.board.x + dx;
+    b.y = start.board.y + dy;
+    for (const [pid, at] of start.parts) {
+      const p = this.part(pid);
+      if (p) {
+        p.x = at.x + dx;
+        p.y = at.y + dy;
+      }
+    }
+    for (const [wid, pts] of start.bends) {
+      const w = this.wire(wid);
+      if (w) w.points = pts.map((q) => ({ x: q.x + dx, y: q.y + dy }));
+    }
+    this.notify(false);
+  }
+
+  /** Changes the size of a breadboard. Wire ends in holes the new size does
+   *  not have are left loose, as before (Undo brings the old size back). */
+  setBreadboardKind(id: string, kind: BreadboardKind): void {
+    const b = this.breadboard(id);
+    if (!b || b.kind === kind || kind === "none") return;
+    this.checkpoint();
+    b.kind = kind;
+    this.changed();
+  }
+
+  /** View > Breadboard: changes the selected breadboard, or the only one, or
+   *  puts one on an empty workspace. */
+  setBreadboard(kind: BreadboardKind): void {
+    const sel = this.selection?.type === "breadboard" ? this.breadboard(this.selection.id) : undefined;
+    const b = sel ?? (this.project.breadboards.length === 1 ? this.project.breadboards[0] : undefined);
+    if (b) this.setBreadboardKind(b.id, kind);
+    else if (this.project.breadboards.length === 0) this.addBreadboard(kind, 0, 0);
+  }
+
+  /** Removes a breadboard and the wires plugged into its holes. The parts on
+   *  it stay where they are. */
+  deleteBreadboard(id: string): string | null {
+    const b = this.breadboard(id);
+    if (!b) return null;
+    this.checkpoint();
+    const what = this.breadboardLabel(b);
+    this.project.breadboards = this.project.breadboards.filter((q) => q.id !== id);
+    const onIt = (e: Endpoint): boolean => e.type === "hole" && splitHole(e.hole).board === id;
+    this.project.wires = this.project.wires.filter((w) => !onIt(w.from) && !onIt(w.to));
+    if (this.selection?.type === "breadboard" && this.selection.id === id) this.selection = null;
+    this.changed();
+    return what;
   }
 
   select(sel: Selection): void {

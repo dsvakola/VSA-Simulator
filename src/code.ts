@@ -114,8 +114,10 @@ export function fileName(lang: CodeLang): string {
  *  Null for a board that only has a program from an older version (no code). */
 export function effectiveCode(p: PlacedPart): string | null {
   if (p.props.code !== undefined) return p.props.code;
-  if (p.props.program) return null;
-  return template(p, langOf(p));
+  const start = template(p, langOf(p));
+  // A program built from the starting code still has that code.
+  if (p.props.program && p.props.programOf !== codeHash(langOf(p), start)) return null;
+  return start;
 }
 
 /** Makes each board's program from its code before the simulation starts.
@@ -128,6 +130,9 @@ export function prepareCode(parts: PlacedPart[]): PlacedPart[] {
     if (!runsCode(b.kind)) continue;
     const code = effectiveCode(b);
     if (code === null) continue;
+    // Keep the starting code with the board, so it stays in the Code tab
+    // after the program is built from it.
+    if (b.props.code === undefined) b.props.code = code;
     const lang = langOf(b);
     if (lang === "python") {
       if (code.trim()) {

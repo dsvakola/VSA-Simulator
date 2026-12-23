@@ -1394,6 +1394,7 @@ mod tests {
         Project {
             format: project::FILE_FORMAT_VERSION,
             breadboard: BreadboardKind::Half,
+            breadboards: Vec::new(),
             parts,
             wires,
         }

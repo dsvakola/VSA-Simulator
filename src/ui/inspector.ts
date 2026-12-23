@@ -64,36 +64,59 @@ export class Inspector {
     const sel = ed.selection;
     const part = sel?.type === "part" ? ed.part(sel.id) : undefined;
     const wire = sel?.type === "wire" ? ed.wire(sel.id) : undefined;
-    const key = JSON.stringify([sel, part, wire, ed.project.breadboard, ed.connections?.nets.length, this.deps.sim() !== null]);
+    const board = sel?.type === "breadboard" ? ed.breadboard(sel.id) : undefined;
+    const key = JSON.stringify([sel, part, wire, board, ed.project.breadboards.length, ed.connections?.nets.length, this.deps.sim() !== null]);
     const typing = this.host.contains(document.activeElement) && document.activeElement?.tagName === "INPUT";
     if (key !== this.lastKey && !typing) {
       this.lastKey = key;
       if (part) this.showPart(part);
       else if (wire) this.showWire(wire);
+      else if (board) this.showBreadboard(board.id);
       else this.showNothing();
     }
     this.updateLive(part);
   }
 
   private showNothing(): void {
-    const kind = this.editor.project.breadboard;
+    const p = this.editor.project;
     this.host.innerHTML = `
-      <div class="ins-head"><div class="ins-title">Breadboard</div><div class="ins-sub">Workspace</div></div>
-      <section class="ins-sec"><h4>Properties</h4>
-        ${row("size", `<select id="ins-bb">${this.deps.breadboards.map(([k, n]) => `<option value="${k}"${k === kind ? " selected" : ""}>${n}</option>`).join("")}</select>`)}
-        ${row("parts", String(this.editor.project.parts.length))}
-        ${row("wires", String(this.editor.project.wires.length))}
+      <div class="ins-head"><div class="ins-title">Workspace</div><div class="ins-sub">Nothing selected</div></div>
+      <section class="ins-sec"><h4>Contents</h4>
+        ${row("breadboards", String(p.breadboards.length))}
+        ${row("parts", String(p.parts.length))}
+        ${row("wires", String(p.wires.length))}
       </section>
       <section class="ins-sec tips"><h4>Tips</h4>
         <ul>
-          <li>Drag parts from the Parts bin onto the breadboard.</li>
+          <li>Drag a breadboard and parts from the Parts bin onto the workspace.</li>
+          <li>Click the edge of a breadboard to select it: drag to move it with its parts, Delete removes it.</li>
           <li>Drag from a hole or pin to another to add a wire.</li>
           <li>Drag the middle of a wire to bend it. Hold Shift for a right angle.</li>
           <li>Press <b>Simulate</b> to see the circuit work.</li>
         </ul>
       </section>`;
+  }
+
+  private showBreadboard(id: string): void {
+    const b = this.editor.breadboard(id);
+    if (!b) return;
+    const kinds = this.deps.breadboards.filter(([k]) => k !== "none");
+    this.host.innerHTML = `
+      <div class="ins-head"><div class="ins-title">${esc(this.editor.breadboardLabel(b))}</div><div class="ins-sub">${esc(b.id.toUpperCase())}</div></div>
+      <section class="ins-sec"><h4>Placement</h4>
+        ${row("location", `${(b.x / 100).toFixed(2)}, ${(b.y / 100).toFixed(2)} in`)}
+      </section>
+      <section class="ins-sec"><h4>Properties</h4>
+        ${row("size", `<select id="ins-bb">${kinds.map(([k, n]) => `<option value="${k}" title="${esc(n)}"${k === b.kind ? " selected" : ""}>${esc(n.replace(/ \(.*$/, ""))}</option>`).join("")}</select>`)}
+      </section>
+      <section class="ins-sec tips"><h4>Tips</h4>
+        <ul>
+          <li>Drag the breadboard by its edge to move it. The parts plugged into it move with it.</li>
+          <li>Press Delete to remove it. Its wires go too; the parts stay. Ctrl+Z brings it back.</li>
+        </ul>
+      </section>`;
     const bb = this.host.querySelector<HTMLSelectElement>("#ins-bb");
-    bb?.addEventListener("change", () => this.editor.setBreadboard(bb.value as BreadboardKind));
+    bb?.addEventListener("change", () => this.editor.setBreadboardKind(b.id, bb.value as BreadboardKind));
   }
 
   private showWire(w: Wire): void {
