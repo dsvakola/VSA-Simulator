@@ -125,10 +125,20 @@ fn build_c(o: &Options51) -> Result<Build, BuildError> {
         x.push(d.as_os_str());
         x
     };
-    // char is unsigned, as in Keil C51.
-    let mut args: Vec<OsString> = ["-mmcs51", "--std-sdcc11", "--nostdinc", "--nostdlib"]
-        .map(OsString::from)
-        .to_vec();
+    // Delay loops must take about as long as with Keil C51: keep calls to
+    // functions without side effects (--nopurity), count loops up as written
+    // (--noloopreverse) and keep int loop counters 16-bit (--nogenconstprop).
+    let mut args: Vec<OsString> = [
+        "-mmcs51",
+        "--std-sdcc11",
+        "--nostdinc",
+        "--nostdlib",
+        "--nopurity",
+        "--noloopreverse",
+        "--nogenconstprop",
+    ]
+    .map(OsString::from)
+    .to_vec();
     args.push(p("-I", &b.join("keil")));
     args.push(p("-I", &b.join("include").join("mcs51")));
     args.push(p("-I", &b.join("include")));

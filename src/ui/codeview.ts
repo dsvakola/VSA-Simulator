@@ -143,7 +143,7 @@ export class CodeView {
         <span class="spacer"></span>
         <button class="btn small code-find" type="button" title="Find and replace (Ctrl+F)">Find</button>
         <button class="btn small code-check" type="button" title="Build the code and look for mistakes, without running it (Ctrl+R)">Check</button>
-        <button class="btn small code-run" type="button" title="Build the code and start the simulation (F5)">${icons.simulate}<span>Simulate</span></button>
+        <button class="btn small code-run" type="button" title="Build the code and start the simulation, or stop it (F5)"><span class="run-start">${icons.simulate}<span>Simulate</span></span><span class="run-stop">${icons.stop}<span>Stop</span></span></button>
       </div>
       <div class="code-hint"></div>
       <div class="code-note" hidden></div>
@@ -536,7 +536,11 @@ export class CodeView {
       },
       "-",
       { label: "Check the code", shortcut: "Ctrl+R", action: () => this.hooks.check() },
-      { label: "Simulate", shortcut: "F5", action: () => this.hooks.simulate() },
+      {
+        label: document.body.classList.contains("simulating") ? "Stop" : "Simulate",
+        shortcut: "F5",
+        action: () => this.hooks.simulate(),
+      },
     ];
   }
 

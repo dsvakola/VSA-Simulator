@@ -759,7 +759,7 @@ async function main(): Promise<void> {
   };
   const codeView = new CodeView($("#code-view"), editor, {
     setStatus: (msg, warn) => setStatus(msg, warn),
-    simulate: () => setRunning(true),
+    simulate: () => setRunning(!running),
     check: () => void checkCode(),
     label: (p) => editor.label(p),
   });
