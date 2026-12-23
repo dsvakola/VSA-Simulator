@@ -217,6 +217,25 @@ body.no-dock .dock { display: none; }
 .sim-toggle.running { border-color: #a01f1f; background: linear-gradient(#e0473f, #b8261f); }
 .routing { margin-left: 14px; color: #444; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .zoom-text { min-width: 50px; text-align: center; color: #333; font-size: 12px; font-variant-numeric: tabular-nums; }
+/* A narrower window (not maximised): the bar gives up words before buttons,
+   so every button stays inside it. Widths are of the bar itself. */
+.bottombar { container-type: inline-size; min-width: 0; overflow: hidden; }
+.bottombar > * { flex-shrink: 0; }
+.bottombar > .routing, .bottombar > .spacer { flex-shrink: 1; }
+@container (max-width: 1060px) {
+  .bottombar .routing { display: none; }
+}
+@container (max-width: 820px) {
+  .bottombar .tb-btn { min-width: 40px; padding: 2px 4px; }
+  .bottombar .tb-btn span { display: none; }
+  .bottombar .tb-sep { margin: 0 4px; }
+  .bottombar .sim-toggle { padding: 0 14px 0 10px; }
+}
+@container (max-width: 520px) {
+  .bottombar .zoom-text { display: none; }
+  .bottombar .sim-toggle span { display: none; }
+  .bottombar .sim-toggle { padding: 0 10px; }
+}
 
 /* ---------- Control panel tab ---------- */
 
