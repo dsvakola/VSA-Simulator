@@ -18,6 +18,7 @@ export class Preferences {
     showGrid: true,
     buzzerSound: true,
     autoWireColors: true,
+    startCard: true,
     breadboard: "half",
     exportDpi: 300,
     exportFormat: "png",

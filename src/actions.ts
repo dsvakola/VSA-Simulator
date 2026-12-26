@@ -234,6 +234,7 @@ export class Actions {
         { id: "curvyWires", label: "Curvy wires", type: "check", value: p.curvyWires, hint: "New wires are drawn as smooth curves instead of straight lines." },
         { id: "showGrid", label: "Show grid", type: "check", value: p.showGrid },
         { id: "buzzerSound", label: "Buzzer sound", type: "check", value: p.buzzerSound },
+        { id: "startCard", label: "Start here card", type: "check", value: p.startCard, hint: "The first steps, shown in a new, empty circuit." },
         { id: "breadboard", label: "Breadboard for new projects", type: "select", value: p.breadboard, options: BREADBOARDS.map(([k, n]) => [k, n.split(" (")[0] ?? n]) },
       ],
       "Save",
@@ -246,6 +247,7 @@ export class Actions {
       curvyWires: f.curvyWires === true,
       showGrid: f.showGrid === true,
       buzzerSound: f.buzzerSound === true,
+      startCard: f.startCard === true,
       breadboard: BREADBOARDS.find(([k]) => k === f.breadboard)?.[0] ?? p.breadboard,
     });
     if (align !== wasAligned) this.setAlign(align);

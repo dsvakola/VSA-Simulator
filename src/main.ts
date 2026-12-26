@@ -12,6 +12,7 @@ import { CodeView } from "./ui/codeview";
 import { ControlPopup } from "./ui/control";
 import { installDefs } from "./ui/defs";
 import { showHelp } from "./ui/help";
+import { icons } from "./ui/icons";
 import { Inspector } from "./ui/inspector";
 import { Layout } from "./ui/layout";
 import { buildMenus } from "./ui/menus";
@@ -22,10 +23,11 @@ import { installKeys } from "./ui/shortcuts";
 import { Workspace } from "./ui/workspace";
 
 const START_NOTE = `
+  <button class="icon-btn small-btn" data-act="close" title="Close (File > Preferences brings it back)" aria-label="Close">${icons.close}</button>
   <b>Start here</b>
   <ol>
-    <li>Drag parts from the <b>Parts</b> bin onto the breadboard.</li>
-    <li>Drag from one hole to another to add a wire.</li>
+    <li>Drag parts from the <b>Parts</b> bin.</li>
+    <li>Drag from hole to hole for a wire.</li>
     <li>Press <b>Simulate</b>.</li>
   </ol>
   <button class="btn small" data-act="examples">Open an example…</button> <button class="btn small" data-act="help">User Guide</button>`;
@@ -136,6 +138,7 @@ async function main(): Promise<void> {
     workspace.curvyWires = p.curvyWires;
     workspace.autoWireColors = p.autoWireColors;
     document.body.classList.toggle("no-grid", !p.showGrid);
+    document.body.classList.toggle("no-start-card", !p.startCard);
   });
   const sim: Simulation = new Simulation({
     editor,
@@ -222,6 +225,10 @@ async function main(): Promise<void> {
   $("#start-note").innerHTML = START_NOTE;
   $("#start-note").addEventListener("click", (e) => {
     const act = (e.target as Element).closest<HTMLElement>("button")?.dataset.act;
+    if (act === "close") {
+      prefs.update({ startCard: false });
+      setStatus("The Start here card is closed. File > Preferences brings it back.");
+    }
     if (act === "examples") files.browseExamples();
     if (act === "help") showHelp(showError);
   });

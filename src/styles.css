@@ -139,6 +139,10 @@ body.no-grid .grid-rect { display: none; }
   padding: 12px 18px; border: 1px solid #c9d6e3; border-radius: 8px; background: rgba(255, 255, 255, 0.96); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.14);
 }
 .start-note > b { font-size: 14px; }
+.start-note > .small-btn { position: absolute; top: 6px; right: 6px; }
+.no-start-card .start-note { display: none; }
+/* A part on its way to the workspace is not hidden by the card. */
+.placing .start-note { opacity: 0.12; pointer-events: none; }
 .start-note ol { margin: 6px 0 10px; padding-left: 20px; line-height: 1.7; color: #3a3f44; }
 .empty-note { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; text-align: center; color: #6d7276; font-size: 15px; line-height: 1.8; pointer-events: none; }
 body.no-project .workspace > svg { display: none; }

@@ -375,6 +375,8 @@ export interface Prefs {
   buzzerSound: boolean;
   /** Wires from + are red and wires from − are black. */
   autoWireColors: boolean;
+  /** The first steps are shown in a new, empty circuit. */
+  startCard: boolean;
   breadboard: BreadboardKind;
   exportDpi: number;
   exportFormat: "png" | "jpg";

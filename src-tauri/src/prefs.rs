@@ -20,6 +20,8 @@ pub struct Prefs {
     pub buzzer_sound: bool,
     /// Wires from + are red and wires from - are black.
     pub auto_wire_colors: bool,
+    /// The first steps are shown in a new, empty circuit.
+    pub start_card: bool,
     /// Breadboard for new projects: full, half, mini, double, doubleFull or none.
     pub breadboard: String,
     /// Export resolution in dots per inch.
@@ -36,6 +38,7 @@ impl Default for Prefs {
             show_grid: true,
             buzzer_sound: true,
             auto_wire_colors: true,
+            start_card: true,
             breadboard: "half".into(),
             export_dpi: 300,
             export_format: "png".into(),
