@@ -25,7 +25,7 @@ import {
 import { BREADBOARD_NAMES, PLACED_FLIPPED, connectedPins, type Carried, type Clip, type Editor, type Item } from "../editor";
 import { partBounds, partCentre, pinWorld, toLocalPoint, type Point } from "../geometry";
 import { CONTROLS } from "./control";
-import { pinTitle } from "./names";
+import { pinText, shortPin } from "./names";
 import { LEGS, legPoints, legTo, legsAreNormal, withLegs } from "./legs";
 import { drawPart } from "./parts";
 import { el, pictureOf, setAttr, unmirrorText } from "./svg";
@@ -100,8 +100,6 @@ const fmtV = (v: number): string => `${v.toFixed(Math.abs(v) < 10 ? 2 : 1)} V`;
 const fmtA = (a: number): string => (Math.abs(a) >= 1 ? `${a.toFixed(2)} A` : `${(a * 1000).toFixed(Math.abs(a) < 0.1 ? 1 : 0)} mA`);
 const sameEndpoint = (a: Endpoint, b: Endpoint): boolean => JSON.stringify(a) === JSON.stringify(b);
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
-/** A pin's name without the number that tells pins of the same name apart (GND.2). */
-const shortPin = (pin: string): string => pin.replace(/\.\d+$/, "").replace(/^-$/, "−");
 
 type Turn = Pick<PlacedPart, "rotation" | "flipH" | "flipV" | "legs">;
 interface Box {
@@ -2203,10 +2201,7 @@ export class Workspace {
     } else {
       const p = this.editor.part(ep.part);
       const def = p ? this.editor.defs.get(p.kind) : undefined;
-      const full = def ? pinTitle(def, ep.pin) : "";
-      const short = shortPin(ep.pin);
-      // "+ (VCC): connect to 5V" has the name of the pin in it already.
-      title = `${p ? this.editor.label(p) : ep.part} pin ${full.includes(`(${short}`) || full.startsWith(short) ? full : `${short}${full ? `: ${full}` : ""}`}`;
+      title = `${p ? this.editor.label(p) : ep.part} pin ${def ? pinText(def, ep.pin) : shortPin(ep.pin)}`;
       const hole = conn?.pinHoles[pinKey ?? ""];
       if (hole) title += ` (in hole ${this.holeText(hole)})`;
     }

@@ -91,13 +91,13 @@ const TWO_ENDS: Record<string, string> = { "1": "Terminal 1", "2": "Terminal 2" 
 const THROWS: Record<string, string> = { common: "Common", "1": "Throw 1", "2": "Throw 2" };
 
 const BY_KIND: Record<string, Record<string, string>> = {
-  led: { A: "+ (anode), the longer, folded leg", K: "− (cathode), the shorter leg" },
-  diode: { A: "+ (anode)", K: "− (cathode), the striped end" },
-  "rgb-led": { R: "+ of red", G: "+ of green", B: "+ of blue", K: "− (common cathode): connect to GND" },
+  led: { A: "+ (A, anode): the longer, folded leg", K: "− (K, cathode): the shorter, straight leg" },
+  diode: { A: "+ (A, anode)", K: "− (K, cathode): the striped end" },
+  "rgb-led": { R: "+ of red", G: "+ of green", B: "+ of blue", K: "− (K, common cathode): connect to GND" },
   npn: { E: "Emitter", B: "Base", C: "Collector" },
   pnp: { E: "Emitter", B: "Base", C: "Collector" },
   "battery-9v": POLES,
-  "rgb-led-2pin": { A: "+ (anode), the longer, folded leg", K: "− (cathode), the shorter leg" },
+  "rgb-led-2pin": { A: "+ (A, anode): the longer, folded leg", K: "− (K, cathode): the shorter, straight leg" },
   "cell-aa": POLES,
   "cell-18650": POLES,
   "power-bank-5v": { "+": "+ (5 V)", "-": "− (GND)" },
@@ -115,7 +115,7 @@ const BY_KIND: Record<string, Record<string, string>> = {
   "slide-switch": THROWS,
   "switch-spdt": THROWS,
   "switch-dpdt": { ca: "Common, pole A", "1a": "Throw 1, pole A", "2a": "Throw 2, pole A", cb: "Common, pole B", "1b": "Throw 1, pole B", "2b": "Throw 2, pole B" },
-  servo: { GND: minus("brown wire"), "V+": plus("red wire"), SIG: "Signal (orange wire)" },
+  servo: { GND: minus("GND, brown wire"), "V+": plus("V+, red wire"), SIG: "Signal (orange wire)" },
   relay: { VCC: plus("VCC"), GND: minus(), IN: "Control input" },
   "hc-sr04": { VCC: plus("VCC"), TRIG: "Trigger input", ECHO: "Echo output", GND: minus() },
   dht11: { VCC: plus("VCC", EITHER), DATA: "Data", NC: "Not connected", GND: minus() },
@@ -157,12 +157,12 @@ const BY_KIND: Record<string, Record<string, string>> = {
 };
 
 const COMMON: Record<string, string> = {
-  GND: "− (GND, 0 V): for the − pins of parts",
-  "5V": "+ (5 V): for the + pins of parts",
-  "3V3": "+ (3.3 V): for the + pins of 3.3 V parts",
-  VIN: "+ (7–12 V): power input for the board",
-  VBUS: "+ (5 V from USB): for the + pins of 5 V parts",
-  VSYS: "+ (1.8–5.5 V): power input for the board",
+  GND: "− (GND): for the − pins of parts",
+  "5V": "+ (5V): for the + pins of parts",
+  "3V3": "+ (3V3): 3.3 V for the + pins of 3.3 V parts",
+  VIN: "+ (VIN): power input for the board, 7–12 V",
+  VBUS: "+ (VBUS): 5 V from USB for the + pins of 5 V parts",
+  VSYS: "+ (VSYS): power input for the board, 1.8–5.5 V",
   RESET: "Reset (active low)",
   RST: "Reset (active low)",
   EN: "Enable (reset)",
@@ -321,7 +321,23 @@ function devBoardPin(def: PartDef, pin: string): string {
   return `${pin}${alt ? ` / ${alt}` : ""} · Arduino ${avrChipArduino(chip, port, bit)}`;
 }
 
-/** The full name of a pin, such as "Anode (+)" or "Digital pin 13 · built-in LED". */
+/** The name printed at a pin: "GND" for "GND.2". */
+export const shortPin = (pin: string): string => pin.replace(/\.\d+$/, "").replace(/^-$/, "−");
+
+/** The full name of a pin for a line of text, always with its printed name:
+ *  "+ (VCC): connect to 5V", "TRIG: Trigger input". */
+export function pinText(def: PartDef, pin: string): string {
+  const [name, title] = [shortPin(pin), pinTitle(def, pin)];
+  return title.startsWith(name) || title.includes(`(${name})`) || title.includes(`(${name},`) ? title : `${name}: ${title}`;
+}
+
+/** The full name of a pin where its printed name already stands beside it. */
+export function pinNote(def: PartDef, pin: string): string {
+  const name = shortPin(pin);
+  return pinTitle(def, pin).replace(` (${name})`, "").replace(`(${name}, `, "(");
+}
+
+/** The full name of a pin, such as "+ (VCC): connect to 5V" or "Digital pin 13 · built-in LED". */
 export function pinTitle(def: PartDef, pin: string): string {
   if (def.category === "chips" && def.kind.startsWith("at89")) return mcs51Pin(def, pin);
   if (def.category === "chips" && def.kind.startsWith("atmega")) return avrChipPin(def, pin);
@@ -373,12 +389,12 @@ export function pinTitle(def: PartDef, pin: string): string {
     if (g) return `GPIO ${g[1]}${Number(g[1]) >= 26 ? ` (ADC ${Number(g[1]) - 26})` : ""}`;
   }
   if ((def.kind === "seven-segment" || def.kind === "seven-segment-ca") && /^([A-G]|DP)$/.test(name)) return name === "DP" ? "Decimal point" : `Segment ${name}`;
-  if (def.kind === "seven-segment" && name.startsWith("COM")) return "Common cathode (connect to GND)";
-  if (def.kind === "seven-segment-ca" && name.startsWith("COM")) return "Common anode (connect to + supply)";
+  if (def.kind === "seven-segment" && name.startsWith("COM")) return "− (COM, common cathode): connect to GND";
+  if (def.kind === "seven-segment-ca" && name.startsWith("COM")) return plus("COM, common anode", EITHER);
   if (def.kind === "74hc595" && /^Q\d$/.test(name)) return `Output ${name}`;
   if (def.kind === "esp32-devkit" && /^D\d+$/.test(name)) return `GPIO ${name.slice(1)}`;
   // These boards get their power from USB, and give its 5 V on this pin.
-  if (def.kind.startsWith("esp") && name === "VIN") return COMMON.VBUS ?? name;
+  if (def.kind.startsWith("esp") && name === "VIN") return "+ (VIN): 5 V from USB for the + pins of 5 V parts";
   if (def.category === "boards" && /^D\d+$/.test(name)) return `Pin ${name}`;
   return COMMON[name] ?? name;
 }

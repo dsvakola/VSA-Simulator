@@ -71,8 +71,14 @@
 </ul>
 <h3>Hints about the wiring</h3>
 <p>VSA Simulator points out typical mistakes in plain words: both legs of a part in the same strip, a leg that is not joined to anything, a rail that has no power, an LED the wrong way round, or a circuit that is not closed. The hint appears in the status bar while you build, in the Inspector when you select the part, and in a yellow bar when you press Simulate. Point at the bar to read all the hints.</p>
-<h3>Stretching and bending legs</h3>
-<p>LEDs, resistors, diodes, capacitors, LDRs and thermistors have legs you can stretch and bend, as in real life. Hold <b>Alt</b> and drag the end of a leg to stretch it to another hole, or drag its middle to bend it. Without Alt, dragging from a leg always draws a wire.</p>
+<h3>Longer, shorter and bent legs</h3>
+<p>LEDs, resistors, diodes, transistors, capacitors, crystals, LDRs and thermistors have legs you can make longer or shorter and bend, as in real life.</p>
+<ul>
+<li>Select the part. A small <b>blue handle</b> shows at the end of each leg: drag it to take that leg to another hole.</li>
+<li>Right-click the part &gt; <b>Legs</b> &gt; <b>Longer</b> or <b>Shorter</b> changes all its legs by one hole. <b>Normal</b> brings the first shape back. The Inspector has the same buttons.</li>
+<li>Hold <b>Alt</b> and drag the middle of a leg to bend it.</li>
+<li>Dragging from the leg itself always draws a wire.</li>
+</ul>
 <h3>Breadboards are parts</h3>
 <p>The Parts bin starts with five sizes: full (830 points), half (400 points), mini (170 points), double (two halves joined, for ESP32, ESP8266 and the 8051 and ATmega development boards) and double full (two full boards joined, for the ATmega128 development board). Drag as many as you need onto the work area. Click a breadboard by its edge (not a hole) to select it: drag it to move it, and the parts plugged into it move with it. Press Delete to remove it; its wires go too, the parts stay, and Ctrl+Z brings it back. The Inspector, View &gt; Breadboard size and the right-click menu change its size.</p>
 <p><b>Development boards plug in.</b> The 8051 and ATmega development boards have their header pins 0.9 inch apart. Drop one on a double breadboard and every pin lands in a hole, in rows h and l (or i and m). The free holes above and below each pin (rows f and g, m to o) take the wires to LEDs, buttons and other parts.</p>
@@ -130,6 +136,7 @@
 </ul>
 <h2>6. Parts reference</h2>
 <p>Point at any pin to see its name and what it does. Select a part to change its settings in the Inspector.</p>
+<p><b>+ and − pins.</b> The pins that take the power of a part are marked <b>+</b> and <b>−</b>, and tell where they go: for example <b>+ (VCC): connect to 5V</b> and <b>− (GND): connect to GND</b>. Take the 5 V from the 5V pin of an Arduino, the VIN pin of the ESP32 and ESP8266, or the VBUS pin of the Pico W.</p>
 <p><b>LED colours.</b> Select an LED and choose its colour in the Inspector. Each colour needs a different voltage to light, as real LEDs do:</p>
 <table>
 <tr><th>Colour</th><th>Forward voltage</th></tr>
@@ -138,15 +145,15 @@
 <tr><td>Green</td><td>2.1 V</td></tr>
 <tr><td>Blue, white</td><td>3.0 V</td></tr>
 </table>
-<p>An LED is dim at 0.05 mA and fully bright at 10 mA. The longer leg is the anode (+).</p>
+<p>An LED is dim at 0.05 mA and fully bright at 10 mA. The longer leg, folded outwards, is the anode (+). The straight leg is the cathode (−).</p>
 <table>
 <tr><th>Group</th><th>Parts</th><th>Notes</th></tr>
 <tr><td>Passive</td><td>Resistor, potentiometer, capacitor, diode</td><td>Resistor value is typed or picked in the Inspector (for example 220, 4.7k, 10k).</td></tr>
-<tr><td>Inputs</td><td>Push button (4-leg and 2-leg), slide switch, SPST, SPDT and DPDT toggle switches, NTC thermistor (10 kΩ), LDR</td><td>The 4-leg button&#x27;s legs on the same side are joined inside.</td></tr>
+<tr><td>Inputs</td><td>Push button (4-leg and 2-leg), slide switch, SPST, SPDT and DPDT toggle switches</td><td>The 4-leg button&#x27;s legs on the same side are joined inside.</td></tr>
 <tr><td>Lights</td><td>LED, RGB LED (common cathode, legs R K G B), RGB LED with 2 legs</td><td>The 2-leg RGB LED changes colour by itself; it needs a resistor like any LED.</td></tr>
 <tr><td>Displays</td><td>7-segment FND500 (common cathode), 7-segment FND507 (common anode), LCD 16x2 with I2C backpack, OLED 0.96 in (SSD1306)</td><td>FND500: COM to GND, segment HIGH lights it. FND507: COM to + supply, segment LOW lights it.</td></tr>
-<tr><td>Sensors</td><td>Ultrasonic HC-SR04, DHT11, IR obstacle sensor, PIR motion sensor</td><td>IR sensor OUT goes LOW when an object is near; its range is set in the Inspector.</td></tr>
-<tr><td>Sound and motion</td><td>Active buzzer, servo SG90, DC motor, relay module</td><td>The motor&#x27;s speed follows the voltage and is shown in rpm.</td></tr>
+<tr><td>Sensors</td><td>LDR, NTC thermistor (10 kΩ), ultrasonic HC-SR04, DHT11, IR obstacle sensor, PIR motion sensor</td><td>The pins of the IR sensor are OUT, GND and VCC from the left. OUT goes LOW when an object is near; its range is set in the Inspector.</td></tr>
+<tr><td>Sound and motion</td><td>Active buzzer, servo SG90, DC motor, relay module</td><td>The servo turns to its angle like a real SG90, about half a second for 180°, and shows the angle on its body. The motor&#x27;s speed follows the voltage and is shown in rpm.</td></tr>
 <tr><td>Microcontroller chips</td><td>AT89C51, AT89C52, AT89S51, AT89S52 (40-pin DIP); ATmega8 (28-pin DIP); ATmega16 and ATmega32 (40-pin DIP); ATmega128 (64-pin chip on an adapter board)</td><td>Bare chips: you wire power, crystal and reset yourself (section 9). Each pin shows its name and function when you point at it.</td></tr>
 <tr><td>Crystals and capacitors</td><td>Crystal 16 MHz, Crystal 11.0592 MHz, Crystal with two 22 pF capacitors (3 legs), ceramic capacitor (22 pF to 100 nF)</td><td>The two legs of a plain crystal are one breadboard hole apart. The capacitor value is chosen in the Inspector.</td></tr>
 <tr><td>Development boards</td><td>8051/8052 board, ATmega8 board, ATmega16/32 board, ATmega128 board</td><td>Chip, 16 MHz crystal, two 22 pF capacitors, reset button and power LED are already on the board (section 9).</td></tr>
@@ -180,7 +187,7 @@
 </ul>
 <p><b>Help while you type.</b></p>
 <ul>
-<li><b>Suggestions</b> open as you type, with the words of the language, your own names, and what each one does. Press Tab, or click one, to take it; Ctrl+Space opens the list.</li>
+<li><b>Suggestions</b> open as you type, with the words of the language, your own names, and what each one does. Press <b>Enter</b> or Tab to take the marked one; the arrow keys choose another. Esc closes the list and Ctrl+Space opens it.</li>
 <li>Point at a word such as <code>digitalWrite</code> to read what it does.</li>
 <li><b>Insert</b> puts a ready piece of code at the cursor, for example the lines that read a button, fade an LED or repeat something. Fill in the marked places; Tab goes to the next one.</li>
 <li><b>Tidy</b> (Ctrl+T) straightens the lines, so that you can see which lines belong together.</li>
@@ -323,7 +330,7 @@
 <tr><td>Rotate right, left</td><td>] or Ctrl+R, [ or Ctrl+Shift+R</td></tr>
 <tr><td>Flip left to right</td><td>Shift+\</td></tr>
 <tr><td>Write a label</td><td>F2</td></tr>
-<tr><td>Stretch or bend a leg</td><td>Alt + drag</td></tr>
+<tr><td>Bend a leg</td><td>Alt + drag</td></tr>
 <tr><td>Simulate / Stop</td><td>F5 / Esc</td></tr>
 <tr><td>Zoom</td><td>Mouse wheel, Ctrl++, Ctrl+−</td></tr>
 <tr><td>Whole circuit, real size</td><td>Ctrl+0, Ctrl+Shift+0</td></tr>
@@ -349,7 +356,7 @@
 <tr><td>A wire is refused, or goes to another hole</td><td>The hole or pin already has a wire. Each takes only one. Use another hole of the same strip, or run one wire from the pin to a rail and join the others there (section 3).</td></tr>
 <tr><td>A leg does not stretch when you drag it</td><td>Dragging from a leg draws a wire. Hold Alt while you drag to stretch or bend the leg.</td></tr>
 <tr><td>A part cannot be moved</td><td>It is locked. Right-click it and choose Unlock.</td></tr>
-<tr><td>LED stays dark</td><td>It is the wrong way round (the longer leg, the anode, goes to +), or the voltage is too low for its colour (see section 6).</td></tr>
+<tr><td>LED stays dark</td><td>It is the wrong way round (the folded, longer leg goes to +), or the voltage is too low for its colour (see section 6).</td></tr>
 <tr><td>LED burns out at once</td><td>No resistor. Add 220 Ω in series.</td></tr>
 <tr><td>&quot;Short circuit!&quot; warning</td><td>A wire goes straight from + to − of a battery.</td></tr>
 <tr><td>Program does not change the circuit</td><td>The wire is on a different pin than the program uses. On the NodeMCU, D labels are not GPIO numbers (section 8).</td></tr>

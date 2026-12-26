@@ -3153,8 +3153,7 @@ mod tests {
             s.duty_ns(2400000)\n\
             sleep_ms(3000)\n";
         let mut p = Project::default();
-        p.parts
-            .push(part("b1", "pico-w", &[("program", program)]));
+        p.parts.push(part("b1", "pico-w", &[("program", program)]));
         p.parts.push(part("sv1", "servo", &[]));
         p.wires.push(wire(("b1", "GP15"), ("sv1", "SIG")));
         p.wires.push(wire(("sv1", "V+"), ("b1", "VBUS")));

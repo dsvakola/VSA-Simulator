@@ -59,10 +59,10 @@ reset button and power LED already on the board.
 | --- | --- |
 | Power | 9 V battery, 1.5 V AA cell, 3.7 V 18650 cell, 5 V USB power bank, variable DC supply (0–30 V, current limit 0.01–5 A, CV/CC) |
 | Passive | Resistor, potentiometer, capacitor, ceramic capacitor, crystals, diode |
-| Inputs | Push buttons (4-leg and 2-leg), slide switch, SPST / SPDT / DPDT toggle switches, NTC thermistor, LDR |
+| Inputs | Push buttons (4-leg and 2-leg), slide switch, SPST / SPDT / DPDT toggle switches |
 | Lights | LED (red, green, blue, yellow, amber, white), RGB LED (common cathode), 2-leg colour-changing RGB LED |
 | Displays | 7-segment FND500 (common cathode) and FND507 (common anode), LCD 16x2 (parallel and with I2C backpack), OLED 0.96" SSD1306 |
-| Sensors | Ultrasonic HC-SR04, DHT11, IR obstacle sensor, PIR motion sensor |
+| Sensors | LDR, NTC thermistor, ultrasonic HC-SR04, DHT11, IR obstacle sensor, PIR motion sensor |
 | Sound and motion | Active buzzer, servo SG90, DC motor (speed follows the voltage), relay module |
 | Logic | NPN and PNP transistors, 74HC595 shift register |
 
@@ -75,6 +75,7 @@ Full, half, mini and double breadboards are available, or you can wire parts dir
   one wire.
 - Ctrl+A selects everything, so the whole setup can be moved. Cut, copy, paste, undo and right-click menus work as usual.
 - Press F2 on a part to write a label beside it, in a colour of your choice.
+- Select a part and drag the blue handles to make its legs longer or shorter.
 - Point at a hole to see everything that is connected to it.
 
 ## Writing your program
