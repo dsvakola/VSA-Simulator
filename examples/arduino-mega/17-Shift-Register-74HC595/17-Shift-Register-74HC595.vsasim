@@ -51,7 +51,7 @@
     "color": "red",
     "label": "Q7",
     "tag": "1",
-    "tagAt": "0,-31",
+    "tagAt": "1,-39",
     "tagColor": "white",
     "tagSize": "s"
    }
@@ -80,7 +80,7 @@
     "color": "red",
     "label": "Q6",
     "tag": "1",
-    "tagAt": "0,-31",
+    "tagAt": "1,-39",
     "tagColor": "white",
     "tagSize": "s"
    }
@@ -109,7 +109,7 @@
     "color": "red",
     "label": "Q5",
     "tag": "1",
-    "tagAt": "0,-31",
+    "tagAt": "1,-39",
     "tagColor": "white",
     "tagSize": "s"
    }
@@ -138,7 +138,7 @@
     "color": "red",
     "label": "Q4",
     "tag": "1",
-    "tagAt": "0,-31",
+    "tagAt": "1,-39",
     "tagColor": "white",
     "tagSize": "s"
    }
@@ -167,7 +167,7 @@
     "color": "red",
     "label": "Q3",
     "tag": "1",
-    "tagAt": "0,-31",
+    "tagAt": "1,-39",
     "tagColor": "white",
     "tagSize": "s"
    }
@@ -196,7 +196,7 @@
     "color": "red",
     "label": "Q2",
     "tag": "1",
-    "tagAt": "0,-31",
+    "tagAt": "1,-39",
     "tagColor": "white",
     "tagSize": "s"
    }
@@ -225,7 +225,7 @@
     "color": "red",
     "label": "Q1",
     "tag": "1",
-    "tagAt": "0,-31",
+    "tagAt": "1,-39",
     "tagColor": "white",
     "tagSize": "s"
    }
@@ -254,7 +254,7 @@
     "color": "red",
     "label": "Q0",
     "tag": "1",
-    "tagAt": "0,-31",
+    "tagAt": "1,-39",
     "tagColor": "white",
     "tagSize": "s"
    }

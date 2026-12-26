@@ -3,7 +3,7 @@
 // alive while a program runs, and large circuits stay quick.
 import { holeName, type BreadboardLayout, type PartDef, type PartState, type PlacedPart, type Wire } from "../api";
 import { PLACED_FLIPPED, circuitProps } from "../editor";
-import { partTransform, pinLocal, toWorldPoint, type Point } from "../geometry";
+import { ABOVE, partTransform, pinLocal, toWorldPoint, type Point } from "../geometry";
 import { partTitle, pinTitle } from "./names";
 import { LEGS, drawLive, drawPart, legPoints, legTip } from "./parts";
 import { ServoArm } from "./servoarm";
@@ -318,7 +318,8 @@ export function partPicture(def: PartDef, p: Pick<PlacedPart, "props"> & Partial
     body.setAttribute("transform", `translate(${p.flipH ? w : 0} ${p.flipV ? h : 0}) scale(${p.flipH ? -1 : 1} ${p.flipV ? -1 : 1})`);
     unmirrorText(body, p.flipH === true, p.flipV === true);
   }
-  const room = { x1: 0, y1: 0, x2: w, y2: h };
+  const above = ABOVE[def.kind] ?? 0;
+  const room = { x1: 0, y1: p.flipV ? 0 : -above, x2: w, y2: p.flipV ? h + above : h };
   for (const pts of Object.values(p.legs ?? {})) {
     for (const q of pts) {
       room.x1 = Math.min(room.x1, p.flipH ? w - q.x : q.x);

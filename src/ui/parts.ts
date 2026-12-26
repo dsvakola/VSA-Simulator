@@ -110,8 +110,12 @@ function ledBody(cx: number, c: string, glass: number): string {
     <path d="M${cx - 9.6} 25.9h18.8" stroke="#fff" stroke-opacity="0.45" stroke-width="0.9"/>`;
 }
 
+/** An LED stands on its legs, a little above the box of its part and nearer to
+ *  the straight leg. */
+const raised = (drawing: string): string => `<g transform="translate(1.4 -10)">${drawing}</g>`;
+
 function led(props: Record<string, string>): string {
-  return ledBody(10, LED_COLORS[props.color ?? "red"] ?? "#e8262b", 0.82);
+  return raised(ledBody(10, LED_COLORS[props.color ?? "red"] ?? "#e8262b", 0.82));
 }
 
 /** Common cathode RGB LED: four legs R, K (longest), G, B fanning out from one dome. */
@@ -126,7 +130,7 @@ function rgbLed(): string {
 
 /** Two-leg colour-changing RGB LED: looks like a plain milky LED. */
 function rgbLed2(): string {
-  return `${ledBody(10, "#e3e7ec", 0.75)}<rect x="6.4" y="16.6" width="7.2" height="3.8" rx="0.6" fill="url(#g-rainbow)" opacity="0.75"/>`;
+  return raised(`${ledBody(10, "#e3e7ec", 0.75)}<rect x="6.4" y="16.6" width="7.2" height="3.8" rx="0.6" fill="url(#g-rainbow)" opacity="0.75"/>`);
 }
 
 // ---------- Small parts ----------
@@ -854,13 +858,19 @@ interface LegDef {
 
 const p = (x: number, y: number): Point => ({ x, y });
 
+/** The legs of an LED leave it side by side. The short one (−) goes straight
+ *  down; the long one (+) is folded outwards, so that it is easy to tell. */
+const LED_LEGS: Record<string, LegDef> = {
+  A: { base: p(9.8, 19), points: [p(9.8, 24.2), p(5, 29), p(5, 40)] },
+  K: { base: p(15, 19), points: [p(15, 40)] },
+};
+
 /** Parts whose legs can be stretched and bent (hold Alt and drag). */
 export const LEGS: Record<string, Record<string, LegDef>> = {
   resistor: { "1": { base: p(7.5, 5), points: [p(0, 5)] }, "2": { base: p(32.5, 5), points: [p(40, 5)] } },
   diode: { A: { base: p(9.5, 5), points: [p(0, 5)] }, K: { base: p(30.5, 5), points: [p(40, 5)] } },
-  // The bent leg is the long one (+), the straight leg the short one (−).
-  led: { A: { base: p(7.4, 29), points: [p(7.4, 32.6), p(5, 35.4), p(5, 40)] }, K: { base: p(15, 29), points: [p(15, 40)] } },
-  "rgb-led-2pin": { A: { base: p(7.4, 29), points: [p(7.4, 32.6), p(5, 35.4), p(5, 40)] }, K: { base: p(15, 29), points: [p(15, 40)] } },
+  led: LED_LEGS,
+  "rgb-led-2pin": LED_LEGS,
   capacitor: { "+": { base: p(5, 20), points: [p(5, 30)] }, "-": { base: p(15, 20), points: [p(15, 30)] } },
   ldr: { "1": { base: p(6.4, 16), points: [p(6.4, 21), p(5, 23.4), p(5, 30)] }, "2": { base: p(13.6, 16), points: [p(13.6, 21), p(15, 23.4), p(15, 30)] } },
   thermistor: { "1": { base: p(7, 16), points: [p(7, 20.6), p(5, 23.4), p(5, 30)] }, "2": { base: p(13, 16), points: [p(13, 20.6), p(15, 23.4), p(15, 30)] } },
@@ -1127,11 +1137,10 @@ export function drawLive(def: PartDef, props: Record<string, string>, st: LiveSt
   switch (def.kind) {
     case "led": {
       if (st.burnt) {
-        s += `<path d="${LED_DOME}" fill="#2a2420" opacity="0.75"/>${sparks(10, 14, 11)}${smoke(10, 4)}`;
+        s += raised(`<path d="${LED_DOME}" fill="#2a2420" opacity="0.75"/>${sparks(10, 14, 11)}${smoke(10, 4)}`);
       } else if (st.level > 0) {
         const c = LED_COLORS[props.color ?? "red"] ?? "#e8262b";
-        s += glow(10, 13, 9 + 9 * st.level, c, st.level);
-        s += `<path d="${LED_DOME}" fill="#ffffff" opacity="${(0.15 + 0.5 * st.level).toFixed(2)}"/>`;
+        s += raised(`${glow(10, 13, 9 + 9 * st.level, c, st.level)}<path d="${LED_DOME}" fill="#ffffff" opacity="${(0.15 + 0.5 * st.level).toFixed(2)}"/>`);
       }
       break;
     }
@@ -1146,9 +1155,9 @@ export function drawLive(def: PartDef, props: Record<string, string>, st: LiveSt
       break;
     }
     case "rgb-led-2pin":
-      if (st.burnt) s += sparks(10, 14, 11) + smoke(10, 4);
+      if (st.burnt) s += raised(sparks(10, 14, 11) + smoke(10, 4));
       else if (st.level > 0)
-        s += `<g class="rgb-cycle"><circle cx="10" cy="13" r="${(9 + 9 * st.level).toFixed(1)}" opacity="${(0.25 + 0.6 * st.level).toFixed(2)}" filter="url(#f-glow)" class="sim-fx"/><path d="${LED_DOME}" opacity="${(0.35 + 0.45 * st.level).toFixed(2)}"/></g>`;
+        s += raised(`<g class="rgb-cycle"><circle cx="10" cy="13" r="${(9 + 9 * st.level).toFixed(1)}" opacity="${(0.25 + 0.6 * st.level).toFixed(2)}" filter="url(#f-glow)" class="sim-fx"/><path d="${LED_DOME}" opacity="${(0.35 + 0.45 * st.level).toFixed(2)}"/></g>`);
       break;
     case "seven-segment":
     case "seven-segment-ca": {
