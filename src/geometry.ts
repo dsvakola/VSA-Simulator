@@ -69,7 +69,7 @@ export function partTransform(p: PlacedPart, def: PartDef): string {
 }
 
 /** How far the drawing of some parts stands above their box. */
-export const ABOVE: Record<string, number> = { led: 8, "rgb-led-2pin": 8 };
+export const ABOVE: Record<string, number> = { led: 8, "rgb-led-2pin": 8, "rgb-led": 8 };
 
 /** Box around a placed part on the workspace (after turning). */
 export function partBounds(p: PlacedPart, def: PartDef): { minX: number; minY: number; maxX: number; maxY: number } {

@@ -4,6 +4,7 @@
 // gradients in defs.ts. The workspace adds invisible hit circles on the pins.
 import type { PartDef, PinDef, Point, Screen } from "../api";
 import { lcdGlyph } from "./lcdfont";
+import { METAL, METAL_LIGHT, drawLegs } from "./legs";
 import { SHAFT, armTurn } from "./servoarm";
 
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -11,17 +12,9 @@ const FONT = `font-family="Segoe UI, Arial, sans-serif"`;
 
 // ---------- Small building blocks ----------
 
-/** The grey of metal legs, and of the light that falls on them. */
-const METAL = "#8c8c8c";
-const METAL_LIGHT = "#adadad";
-
 /** A straight metal leg from (x, y1) down to (x, y2). */
 const leg = (x: number, y1: number, y2: number, w = 3): string =>
   `<rect x="${x - w / 2}" y="${y1}" width="${w}" height="${y2 - y1}" fill="${METAL}"/><rect x="${x - w / 2}" y="${y1}" width="${w * 0.3}" height="${y2 - y1}" fill="${METAL_LIGHT}"/>`;
-
-/** A leg along a path, for legs that are bent. */
-const bentLeg = (d: string, w = 3): string =>
-  `<path d="${d}" fill="none" stroke="${METAL}" stroke-width="${w}" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${METAL_LIGHT}" stroke-width="${w * 0.3}" stroke-linejoin="round" transform="translate(${-w * 0.35} 0)"/>`;
 
 /** One square socket of a black female header. */
 const socket = (x: number, y: number): string =>
@@ -110,9 +103,9 @@ function ledBody(cx: number, c: string, glass: number): string {
     <path d="M${cx - 9.6} 25.9h18.8" stroke="#fff" stroke-opacity="0.45" stroke-width="0.9"/>`;
 }
 
-/** An LED stands on its legs, a little above the box of its part and nearer to
- *  the straight leg. */
-const raised = (drawing: string): string => `<g transform="translate(1.4 -10)">${drawing}</g>`;
+/** An LED stands on its legs, a little above the box of its part. One with two
+ *  legs is nearer to the straight one. */
+const raised = (drawing: string, dx = 1.4): string => `<g transform="translate(${dx} -10)">${drawing}</g>`;
 
 function led(props: Record<string, string>): string {
   return raised(ledBody(10, LED_COLORS[props.color ?? "red"] ?? "#e8262b", 0.82));
@@ -120,12 +113,8 @@ function led(props: Record<string, string>): string {
 
 /** Common cathode RGB LED: four legs R, K (longest), G, B fanning out from one dome. */
 function rgbLed(): string {
-  const fan = (from: number, to: number): string => bentLeg(`M${from} 28V31L${to} 35.5V40`);
-  const tag = (x: number, c: string): string => `<rect x="${x - 2.1}" y="36" width="4.2" height="2" rx="0.6" fill="${c}"/>`;
-  return `${fan(13.4, 5)}${fan(17.8, 15)}${fan(22.2, 25)}${fan(26.6, 35)}
-    ${tag(5, "#e8262b")}${tag(15, "#3a3a3a")}${tag(25, "#22b14c")}${tag(35, "#1f6fe0")}
-    ${ledBody(20, "#e3e7ec", 0.75)}
-    <rect x="15.4" y="17" width="2.8" height="3.6" fill="#e8262b" opacity="0.6"/><rect x="18.6" y="17" width="2.8" height="3.6" fill="#22b14c" opacity="0.6"/><rect x="21.8" y="17" width="2.8" height="3.6" fill="#1f6fe0" opacity="0.6"/>`;
+  return raised(`${ledBody(20, "#e3e7ec", 0.75)}
+    <rect x="15.4" y="17" width="2.8" height="3.6" fill="#e8262b" opacity="0.6"/><rect x="18.6" y="17" width="2.8" height="3.6" fill="#22b14c" opacity="0.6"/><rect x="21.8" y="17" width="2.8" height="3.6" fill="#1f6fe0" opacity="0.6"/>`, 0);
 }
 
 /** Two-leg colour-changing RGB LED: looks like a plain milky LED. */
@@ -223,8 +212,7 @@ function toggleSwitch(kind: string, props: Record<string, string>): string {
 function transistor(label: string): string {
   // TO-92, seen from its flat side, with the names of the legs above them.
   const name = (x: number, n: string): string => text(x, 19, n, 4, "#d7dadc", 'text-anchor="middle" font-weight="700"');
-  return `${bentLeg("M10 19V22.6L5 26.4V30")}${leg(15, 19, 30)}${bentLeg("M20 19V22.6L25 26.4V30")}
-    <path d="M4.6 20.6V5.4Q4.6-1 11-1h8q6.4 0 6.4 6.4v15.2z" fill="#26282a"/><path d="M4.6 5.6V5.4Q4.6-1 11-1h8q6.4 0 6.4 6.4v.2z" fill="#44484b"/>
+  return `<path d="M4.6 20.6V5.4Q4.6-1 11-1h8q6.4 0 6.4 6.4v15.2z" fill="#26282a"/><path d="M4.6 5.6V5.4Q4.6-1 11-1h8q6.4 0 6.4 6.4v.2z" fill="#44484b"/>
     ${text(15, 12, label, 5, "#ffffff", 'text-anchor="middle" font-weight="700"')}${name(8.6, "E")}${name(15, "B")}${name(21.4, "C")}`;
 }
 
@@ -464,8 +452,7 @@ function avrAdapter(def: PartDef): string {
 /** HC-49 quartz crystal: a silver can with the frequency on it. */
 function crystal(props: Record<string, string>): string {
   const mhz = props.mhz ?? "11.0592";
-  return `${leg(10, 0, 12)}${leg(20, 0, 12)}
-    <rect x="-2" y="8.6" width="34" height="18.4" rx="7" fill="#8f9498"/><rect x="0.4" y="9.6" width="29.2" height="15" rx="6" fill="#d5d8da"/>
+  return `<rect x="-2" y="8.6" width="34" height="18.4" rx="7" fill="#8f9498"/><rect x="0.4" y="9.6" width="29.2" height="15" rx="6" fill="#d5d8da"/>
     <path d="M6 11.6h18" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>
     ${text(15, 19.6, mhz, mhz.length > 5 ? 5 : 6, "#3a3d40", 'text-anchor="middle" font-weight="700"')}${text(15, 23.2, "MHz", 2.8, "#5c6165", 'text-anchor="middle"')}`;
 }
@@ -540,8 +527,7 @@ function devBoard(def: PartDef, props: Record<string, string>): string {
 function ceramicCap(props: Record<string, string>): string {
   const pf = Number(props.pf ?? "22");
   const code = pf < 100 ? String(pf) : `${String(pf).slice(0, 2)}${String(pf).length - 2}`;
-  return `${bentLeg("M5 0V9.4L7.6 14")}${bentLeg("M15 0V9.4L12.4 14")}
-    <path d="M10 10.6c1.6 0 2.4 1.2 4 1.6a9.4 9 0 1 1-8 0c1.6-.4 2.4-1.6 4-1.6z" fill="#d98a1f"/><path d="M3.4 24.6a7.6 7.6 0 0 0 13.2 0a9.4 9 0 0 1-13.2 0z" fill="#000" opacity="0.16"/>
+  return `<path d="M10 10.6c1.6 0 2.4 1.2 4 1.6a9.4 9 0 1 1-8 0c1.6-.4 2.4-1.6 4-1.6z" fill="#d98a1f"/><path d="M3.4 24.6a7.6 7.6 0 0 0 13.2 0a9.4 9 0 0 1-13.2 0z" fill="#000" opacity="0.16"/>
     <path d="M4 18.8a6.4 6.4 0 0 1 2.6-3.6" stroke="#fff" stroke-opacity="0.6" stroke-width="1.2" fill="none" stroke-linecap="round"/>
     ${text(10, 23, code, code.length > 2 ? 5.4 : 6.6, "#4a2c06", 'text-anchor="middle" font-weight="700"')}`;
 }
@@ -848,72 +834,10 @@ function pico(def: PartDef): string {
     <rect x="19" y="38" width="8" height="5" rx="1" fill="#e9e4d4" stroke="#b9b29c" stroke-width="0.4"/>${text(23, 50, "LED", 4.2, "#ffffff", 'text-anchor="middle"')}${boardHeaders(def, "#ffffff")}`;
 }
 
-// ---------- Bendable legs ----------
-
-/** Where a bendable leg leaves the body, and its normal shape: bend points then the end. */
-interface LegDef {
-  base: Point;
-  points: Point[];
-}
-
-const p = (x: number, y: number): Point => ({ x, y });
-
-/** The legs of an LED leave it side by side. The short one (−) goes straight
- *  down; the long one (+) is folded outwards, so that it is easy to tell. */
-const LED_LEGS: Record<string, LegDef> = {
-  A: { base: p(9.8, 19), points: [p(9.8, 24.2), p(5, 29), p(5, 40)] },
-  K: { base: p(15, 19), points: [p(15, 40)] },
-};
-
-/** Parts whose legs can be stretched and bent (hold Alt and drag). */
-export const LEGS: Record<string, Record<string, LegDef>> = {
-  resistor: { "1": { base: p(7.5, 5), points: [p(0, 5)] }, "2": { base: p(32.5, 5), points: [p(40, 5)] } },
-  diode: { A: { base: p(9.5, 5), points: [p(0, 5)] }, K: { base: p(30.5, 5), points: [p(40, 5)] } },
-  led: LED_LEGS,
-  "rgb-led-2pin": LED_LEGS,
-  capacitor: { "+": { base: p(5, 20), points: [p(5, 30)] }, "-": { base: p(15, 20), points: [p(15, 30)] } },
-  ldr: { "1": { base: p(6.4, 16), points: [p(6.4, 21), p(5, 23.4), p(5, 30)] }, "2": { base: p(13.6, 16), points: [p(13.6, 21), p(15, 23.4), p(15, 30)] } },
-  thermistor: { "1": { base: p(7, 16), points: [p(7, 20.6), p(5, 23.4), p(5, 30)] }, "2": { base: p(13, 16), points: [p(13, 20.6), p(15, 23.4), p(15, 30)] } },
-};
-
-/** All points of a leg, from the body to the end. */
-export function legPoints(kind: string, pin: string, legs?: Record<string, Point[]>): Point[] {
-  const d = LEGS[kind]?.[pin];
-  if (!d) return [];
-  const custom = legs?.[pin];
-  return [d.base, ...(custom && custom.length ? custom : d.points)];
-}
-
-const LEG_TIP = 3;
-
-/** The last bit of a leg, which goes into the hole. */
-export function legTip(kind: string, pin: string, legs?: Record<string, Point[]>): string {
-  const pts = legPoints(kind, pin, legs);
-  const end = pts[pts.length - 1];
-  const prev = pts[pts.length - 2];
-  if (!end || !prev) return "";
-  const len = Math.hypot(end.x - prev.x, end.y - prev.y) || 1;
-  const t = Math.min(LEG_TIP, len) / len;
-  return `M${end.x - (end.x - prev.x) * t} ${end.y - (end.y - prev.y) * t}L${end.x} ${end.y}`;
-}
-
-/** Grey metal legs, drawn along their points. */
-function drawLegs(def: PartDef, legs?: Record<string, Point[]>): string {
-  let s = "";
-  for (const pin of Object.keys(LEGS[def.kind] ?? {})) {
-    const pts = legPoints(def.kind, pin, legs);
-    if (pts.length < 2) continue;
-    const d = pts.map((q, i) => `${i ? "L" : "M"}${q.x} ${q.y}`).join(" ");
-    s += `<path d="${d}" fill="none" stroke="${METAL}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
-    s += `<path d="${d}" fill="none" stroke="${METAL_LIGHT}" stroke-width="0.9" stroke-linejoin="round" transform="translate(-0.7 -0.5)"/>`;
-  }
-  return s;
-}
-
 /** Returns the drawing for a part. `props` holds settings such as colour;
  *  `legs` holds stretched or bent legs. */
 export function drawPart(def: PartDef, props: Record<string, string>, legs?: Record<string, Point[]>): string {
-  return drawLegs(def, legs) + drawBody(def, props);
+  return drawLegs(def.kind, legs) + drawBody(def, props);
 }
 
 function drawBody(def: PartDef, props: Record<string, string>): string {
@@ -1146,11 +1070,11 @@ export function drawLive(def: PartDef, props: Record<string, string>, st: LiveSt
     }
     case "rgb-led": {
       const [r = 0, g = 0, b = 0] = st.channels;
-      if (st.burnt) s += sparks(20, 15, 14) + smoke(20, 4);
+      if (st.burnt) s += raised(sparks(20, 15, 14) + smoke(20, 4), 0);
       else if (r + g + b > 0) {
         const m = Math.max(r, g, b);
         const color = `rgb(${Math.round((255 * r) / m)},${Math.round((255 * g) / m)},${Math.round((255 * b) / m)})`;
-        s += glow(20, 13, 10 + 8 * m, color, m) + `<path d="${dome(20)}" fill="${color}" opacity="${(0.3 + 0.5 * m).toFixed(2)}"/>`;
+        s += raised(`${glow(20, 13, 10 + 8 * m, color, m)}<path d="${dome(20)}" fill="${color}" opacity="${(0.3 + 0.5 * m).toFixed(2)}"/>`, 0);
       }
       break;
     }

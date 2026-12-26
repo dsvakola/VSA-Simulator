@@ -5,7 +5,8 @@ import { holeName, type BreadboardLayout, type PartDef, type PartState, type Pla
 import { PLACED_FLIPPED, circuitProps } from "../editor";
 import { ABOVE, partTransform, pinLocal, toWorldPoint, type Point } from "../geometry";
 import { partTitle, pinTitle } from "./names";
-import { LEGS, drawLive, drawPart, legPoints, legTip } from "./parts";
+import { LEGS, legGrip, legPoints, legTip } from "./legs";
+import { drawLive, drawPart } from "./parts";
 import { ServoArm } from "./servoarm";
 import { el, readableLive, setAttr, unmirrorText } from "./svg";
 import { TAG_PROPS } from "./tags";
@@ -19,6 +20,8 @@ const SOCKETS = new Set(["arduino-uno", "arduino-uno-smd", "arduino-mega"]);
 export interface PartLook {
   label: string;
   selected: boolean;
+  /** Handles at the ends of its legs: the part is the only one selected. */
+  grips: boolean;
   /** Pins ("part:pin") that are in a hole or joined to something. */
   connected: Set<string>;
   /** The simulation is running. */
@@ -140,7 +143,7 @@ export class PartView {
 
   /** Invisible shapes that take the mouse: legs, their bends, and the pins. */
   private drawHits(p: PlacedPart, look: PartLook, what: string, legs: string): void {
-    const key = `${legs}${look.selected}${what}`;
+    const key = `${legs}${look.selected}${look.grips}${what}`;
     if (key === this.hitKey) return;
     this.hitKey = key;
     const { def } = this;
@@ -159,6 +162,19 @@ export class PartView {
           out.push(b);
         });
       }
+    }
+    for (const pin of look.grips ? Object.keys(LEGS[def.kind] ?? {}) : []) {
+      const at = legGrip(def.kind, pin, p.legs);
+      const end = pinLocal(p, def, pin);
+      if (!at || !end) continue;
+      const c = el("circle", { cx: at.x, cy: at.y, r: 2.5, class: "leg-grip" });
+      c.dataset.pin = pin;
+      const t = el("title");
+      t.textContent = "Drag to make this leg longer or shorter";
+      c.appendChild(t);
+      // A small arrow each way along the leg.
+      const turn = (Math.atan2(at.y - end.y, at.x - end.x) * 180) / Math.PI;
+      out.push(c, el("path", { d: "M-1.5 0H1.5M-.7-.8L-1.5 0l.8.8M.7-.8L1.5 0l-.8.8", transform: `translate(${at.x} ${at.y}) rotate(${turn})`, class: "leg-arrow" }));
     }
     for (const pin of def.pins) {
       const at = pinLocal(p, def, pin.name) ?? pin;

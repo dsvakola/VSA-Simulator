@@ -9,7 +9,8 @@ import { morph } from "./morph";
 import { pinTitle } from "./names";
 import { breadboardIcon, type BinItem } from "./palette";
 import { BREADBOARD_ABOUT, PART_INFO } from "./partinfo";
-import { LEGS, LED_COLORS, ohmsText } from "./parts";
+import { LEGS } from "./legs";
+import { LED_COLORS, ohmsText } from "./parts";
 import { TAG_COLORS, TAG_SIZES, hasTag, tagColor, tagSize } from "./tags";
 import { partPicture, binPicture } from "./views";
 import { WIRE_COLORS } from "./wires";
@@ -23,6 +24,8 @@ export interface InspectorDeps {
   /** Puts something from the Parts bin on the workspace. */
   add: (item: BinItem) => void;
   editCode: (id: string) => void;
+  /** Makes the legs of a part longer or shorter by one hole. */
+  stretchLegs: (id: string, longer: boolean) => void;
   /** Lets the student write the label of a part. */
   editTag: (id: string) => void;
   /** Lights up a pin on the workspace with what is connected to it. */
@@ -263,7 +266,7 @@ export class Inspector {
         "Place",
         row("Position", `<input type="number" step="0.1" data-set="x" aria-label="From the left" value="${(p.x / 100).toFixed(2)}"/><input type="number" step="0.1" data-set="y" aria-label="From the top" value="${(p.y / 100).toFixed(2)}"/><span class="unit">in</span>`) +
           row("Angle", `<input type="number" step="any" data-set="angle" value="${p.rotation}"/><span class="unit">°</span>`) +
-          (LEGS[p.kind] && p.legs ? row("Legs", button("straighten", "Straighten the legs")) : ""),
+          (LEGS[p.kind] ? row("Legs", `${button("longer", "Longer")} ${button("shorter", "Shorter")}${p.legs ? ` ${button("straighten", "Normal", "Give the legs their normal shape again")}` : ""}`) : ""),
       )}`;
   }
 
@@ -481,6 +484,10 @@ export class Inspector {
         break;
       case "unbend":
         if (wires[0]) ed.setWirePoints(wires[0], []);
+        break;
+      case "longer":
+      case "shorter":
+        if (p) this.deps.stretchLegs(p.id, b.dataset.act === "longer");
         break;
       case "straighten":
         if (p) ed.resetLegs(p.id);

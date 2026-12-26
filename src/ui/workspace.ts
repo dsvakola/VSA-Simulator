@@ -26,7 +26,8 @@ import { BREADBOARD_NAMES, PLACED_FLIPPED, connectedPins, type Carried, type Cli
 import { partBounds, partCentre, pinWorld, toLocalPoint, type Point } from "../geometry";
 import { CONTROLS } from "./control";
 import { pinTitle } from "./names";
-import { LEGS, legPoints, drawPart } from "./parts";
+import { LEGS, legPoints, legTo, legsAreNormal, withLegs } from "./legs";
+import { drawPart } from "./parts";
 import { el, pictureOf, setAttr, unmirrorText } from "./svg";
 import { TagView, hasTag, nextTagColor, tagAt, tagBox, tagColor, tagExtent, tagOffset, tagSize, textWidth } from "./tags";
 import { PartView, WireView, drawBreadboard } from "./views";
@@ -154,7 +155,7 @@ type Drag = Start &
     | { mode: "tag"; id: string; at: Point }
     | { mode: "press"; id: string }
     | { mode: "knob"; id: string; prop: string; start: number }
-    | { mode: "leg"; id: string; pin: string; index: number; points: Point[]; isEnd: boolean; taken: string }
+    | { mode: "leg"; id: string; pin: string; index: number; points: Point[]; isEnd: boolean; off: Point; taken: string }
   );
 
 /** A breadboard with its layout, as placed on the workspace. */
@@ -380,6 +381,7 @@ export class Workspace {
       v.update(p, {
         label: ed.label(p),
         selected: ed.isSelected("part", p.id),
+        grips: ed.selected.length === 1 && ed.isSelected("part", p.id) && p.props.locked !== "1",
         connected,
         running: this.sim !== null,
         state: this.sim?.parts[p.id],
@@ -1285,7 +1287,7 @@ export class Workspace {
     if (i.type === "wire") return "Drag to bend it, double-click to add a bend, drag an end to move it.";
     const p = this.editor.part(i.id);
     if (p && PROGRAM_BOARDS.has(p.kind)) return "Double-click opens its code.";
-    if (p && LEGS[p.kind]) return "Drag its body to move it, drag from a leg to draw a wire, Ctrl+R turns it.";
+    if (p && LEGS[p.kind]) return "Drag its body to move it, drag from a leg to draw a wire. The blue handles make a leg longer or shorter.";
     return "Drag to move it, Ctrl+R turns it, right-click for more.";
   }
 
@@ -1320,18 +1322,20 @@ export class Workspace {
     return w && a && b ? nearestSegment([a, ...w.points, b], at).index : 0;
   }
 
-  /** Alt and pointer down on a bendable leg: drag its end, or pull out a new
-   *  bend. The dots of bends that are there already can be dragged without Alt. */
+  /** Pointer down on the handle of a leg: drag its end. With Alt, any leg can be
+   *  taken by its end, or pulled into a new bend. The dots of bends that are
+   *  there already can be dragged without Alt. */
   private startLeg(e: PointerEvent, start: Start): boolean {
-    const target = document.elementsFromPoint(e.clientX, e.clientY).find((n): n is SVGElement => n.matches(e.altKey ? ".leg-bend, .leg-end, .leg-hit" : ".leg-bend, .leg-end, .wire-grab"));
-    if (!target || !(e.altKey || target.classList.contains("leg-bend"))) return false;
+    const target = document.elementsFromPoint(e.clientX, e.clientY).find((n): n is SVGElement => n.matches(e.altKey ? ".leg-grip, .leg-bend, .leg-end, .leg-hit" : ".leg-grip, .leg-bend, .leg-end, .wire-grab"));
+    if (!target || !(e.altKey || target.matches(".leg-bend, .leg-grip"))) return false;
     const { pin, index: bend } = target.dataset;
     const p = this.editor.part(this.itemOf(target)?.id ?? "");
     const def = p ? this.editor.defs.get(p.kind) : undefined;
     if (!p || !def || !pin || !LEGS[p.kind]?.[pin] || p.props.locked === "1") return false;
     const all = legPoints(p.kind, pin, p.legs);
     const points = all.slice(1).map((q) => ({ ...q }));
-    const isEnd = target.classList.contains("leg-end");
+    const isEnd = target.matches(".leg-end, .leg-grip");
+    const end = pinWorld(p, def, pin) ?? start.from;
     let index = isEnd ? points.length - 1 : Number(bend);
     if (!isEnd && bend === undefined) {
       const at = toLocalPoint(p, def, start.from.x, start.from.y);
@@ -1340,7 +1344,7 @@ export class Workspace {
     }
     this.editor.select({ type: "part", id: p.id });
     this.editor.checkpoint();
-    this.begin(e, { mode: "leg", id: p.id, pin, index, points, isEnd, taken: "", ...start });
+    this.begin(e, { mode: "leg", id: p.id, pin, index, points, isEnd, off: isEnd ? { x: start.from.x - end.x, y: start.from.y - end.y } : { x: 0, y: 0 }, taken: "", ...start });
     return true;
   }
 
@@ -1539,16 +1543,44 @@ export class Workspace {
     const def = p ? this.editor.defs.get(p.kind) : undefined;
     if (!p || !def) return;
     // The end drops into the nearest hole when close enough.
-    const h = d.isEnd ? this.holeNear(at, LEG_SNAP) : null;
-    const local = toLocalPoint(p, def, h?.x ?? at.x, h?.y ?? at.y);
-    d.points[d.index] = d.isEnd ? local : { x: Math.round(local.x * 2) / 2, y: Math.round(local.y * 2) / 2 };
-    this.editor.setLegs(p.id, d.pin, d.points.map((q) => ({ ...q })), false);
+    const to = { x: at.x - d.off.x, y: at.y - d.off.y };
+    const h = d.isEnd ? this.holeNear(to, LEG_SNAP) : null;
+    const local = toLocalPoint(p, def, h?.x ?? to.x, h?.y ?? to.y);
+    if (!d.isEnd) d.points[d.index] = { x: Math.round(local.x * 2) / 2, y: Math.round(local.y * 2) / 2 };
+    this.editor.setLegs(p.id, d.pin, d.isEnd ? legTo(p.kind, d.pin, d.points, local) : d.points.map((q) => ({ ...q })), false);
     if (d.isEnd) {
       const l = this.showLanding([{ p, def, label: this.editor.label(p) }], { parts: new Set([p.id]), wires: NOTHING.wires });
       d.taken = l.taken;
       this.render();
       this.events.onStatus(l.text, l.warn);
     } else this.events.onStatus("Bending the leg. Double-click a bend to remove it.");
+  }
+
+  /** Makes all legs of a part longer or shorter by one hole. */
+  stretchLegs(id: string, longer: boolean): void {
+    const p = this.editor.part(id);
+    const def = p ? this.editor.defs.get(p.kind) : undefined;
+    if (!p || !def) return;
+    const label = this.editor.label(p);
+    const next = withLegs(p, def, longer ? PITCH : -PITCH);
+    if (!next) {
+      this.events.onStatus(`The legs of ${label} cannot get ${longer ? "longer" : "shorter"}.`, true);
+      return;
+    }
+    const there = { ...p, ...next };
+    for (const pin of Object.keys(next.legs)) {
+      const at = pinWorld(there, def, pin);
+      const h = at ? this.holeNear(at, LEG_SNAP) : null;
+      if (!h) continue;
+      const by = this.takenBy(h.id, { parts: new Set([id]), wires: NOTHING.wires });
+      if (by) {
+        this.events.onStatus(`The legs stay as they are: hole ${this.holeText(h.id)} is already used by ${by}.`, true);
+        return;
+      }
+      next.legs[pin] = legTo(p.kind, pin, next.legs[pin] ?? [], toLocalPoint(there, def, h.x, h.y));
+    }
+    this.editor.reshape(id, next, legsAreNormal(p.kind, next.legs) ? null : next.legs);
+    this.events.onStatus(`The legs of ${label} are ${longer ? "longer" : "shorter"} now. A blue handle changes one leg alone.`);
   }
 
   /** Scrolls the view while something is dragged near its edge. */

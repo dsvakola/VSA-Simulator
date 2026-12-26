@@ -405,6 +405,10 @@ body.no-serial .status-btn { display: flex; }
 /* With Alt held, a drag stretches or bends the leg instead of drawing a wire. */
 .workspace-svg.stretch .part:not(.locked) :is(.leg-hit, .leg-end) { cursor: grab; }
 .leg-bend { fill: #fff; stroke: var(--select); stroke-width: 0.6; cursor: move; }
+/* The handles of a selected part, to make its legs longer or shorter. */
+.leg-grip { fill: var(--select); stroke: #fff; stroke-width: 0.6; cursor: grab; }
+.leg-grip:hover { fill: #1546c4; }
+.leg-arrow { fill: none; stroke: #fff; stroke-width: 0.55; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 /* The end of a leg or pin: green when connected, red when not. */
 .part-marks { pointer-events: none; }
 .pin-ok { fill: #19c219; stroke: #0b6b0b; stroke-width: 0.4; }

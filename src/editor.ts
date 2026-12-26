@@ -829,7 +829,19 @@ export class Editor {
     else this.notify(false);
   }
 
-  /** Straightens every leg of a part. */
+  /** Gives a part a new place and new legs together; null for legs of normal shape. */
+  reshape(id: string, to: Point, legs: Record<string, Point[]> | null): void {
+    const p = this.part(id);
+    if (!p) return;
+    this.checkpoint();
+    p.x = to.x;
+    p.y = to.y;
+    if (legs) p.legs = legs;
+    else delete p.legs;
+    this.changed();
+  }
+
+  /** Gives every leg of a part its normal shape again. */
   resetLegs(id: string): void {
     const p = this.part(id);
     if (!p?.legs) return;

@@ -87,6 +87,7 @@ async function main(): Promise<void> {
     breadboards: BREADBOARDS,
     add: addItem,
     editCode: (id) => actions.editCode(id),
+    stretchLegs: (id, longer) => workspace.stretchLegs(id, longer),
     editTag: () => actions.label(),
     pointAt: (e) => workspace.pointAt(e),
   });

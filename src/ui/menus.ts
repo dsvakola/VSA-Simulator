@@ -7,7 +7,7 @@ import { showAbout } from "./about";
 import { showFirmware } from "./firmware";
 import { showHelp } from "./help";
 import { buildMenuBar, showContextMenu, type MenuItem } from "./menu";
-import { LEGS } from "./parts";
+import { LEGS } from "./legs";
 import { $, setStatus } from "./shell";
 import { showShortcuts } from "./shortcuts";
 import { TAG_COLORS, TAG_SIZES, hasTag, tagColor, tagSize } from "./tags";
@@ -81,6 +81,15 @@ export function buildMenus(app: App): (x: number, y: number, onTag: boolean) => 
     { label: "Delete", shortcut: "Del", enabled: hasAny, action: () => actions.remove() },
   ];
 
+  const legItems = (p: PlacedPart): MenuItem[] => {
+    const free = (): boolean => p.props.locked !== "1";
+    return [
+      { label: "Longer", enabled: free, action: () => workspace.stretchLegs(p.id, true) },
+      { label: "Shorter", enabled: free, action: () => workspace.stretchLegs(p.id, false) },
+      { label: "Normal", enabled: () => free() && p.legs !== undefined, action: () => editor.resetLegs(p.id) },
+    ];
+  };
+
   const partItems = (): MenuItem[] => {
     const one = parts().length === 1 && editor.selected.length === 1 ? parts()[0] : undefined;
     const code = one && runsCode(one.kind) ? one : undefined;
@@ -95,7 +104,7 @@ export function buildMenus(app: App): (x: number, y: number, onTag: boolean) => 
       { label: "Rotate", enabled: canTurn, submenu: turnItems },
       { label: "Flip horizontal", shortcut: "Shift+\\", enabled: canTurn, action: () => actions.flip("h") },
       { label: "Flip vertical", enabled: canTurn, action: () => actions.flip("v") },
-      ...(one && LEGS[one.kind] ? [{ label: "Straighten the legs", enabled: () => one.legs !== undefined, action: () => editor.resetLegs(one.id) } as MenuItem] : []),
+      ...(one && LEGS[one.kind] ? [{ label: "Legs", submenu: () => legItems(one) } as MenuItem] : []),
       "-",
       { label: "Bring to front", enabled: hasPart, action: () => editor.reorderSelected(true) },
       { label: "Send to back", enabled: hasPart, action: () => editor.reorderSelected(false) },
