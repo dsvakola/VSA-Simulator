@@ -48,9 +48,8 @@ export function buildMenus(app: App): (x: number, y: number, onTag: boolean) => 
     { label: "Set angle…", enabled: () => parts().length === 1, action: () => void actions.setAngle() },
   ];
   const lockItem = (): MenuItem => ({
-    label: "Lock in place",
+    label: locked() ? "Unlock" : "Lock in place",
     enabled: () => editor.selected.some((i) => i.type !== "wire"),
-    checked: locked,
     action: () => actions.lock(!locked()),
   });
   const labelled = (): PlacedPart[] => parts().filter(hasTag);

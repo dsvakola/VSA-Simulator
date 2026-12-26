@@ -851,7 +851,7 @@ interface LegDef {
 
 const p = (x: number, y: number): Point => ({ x, y });
 
-/** Parts whose legs can be stretched and bent, as in Fritzing. */
+/** Parts whose legs can be stretched and bent (hold Alt and drag). */
 export const LEGS: Record<string, Record<string, LegDef>> = {
   resistor: { "1": { base: p(7.5, 5), points: [p(0, 5)] }, "2": { base: p(32.5, 5), points: [p(40, 5)] } },
   diode: { A: { base: p(9.5, 5), points: [p(0, 5)] }, K: { base: p(30.5, 5), points: [p(40, 5)] } },

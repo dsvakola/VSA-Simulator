@@ -24,44 +24,63 @@
 <p>The window has a work area in the middle, two panels on the right, and the Serial Monitor below.</p>
 <table>
 <tr><th>Area</th><th>What it does</th></tr>
-<tr><td>Breadboard tab</td><td>The work area where you build the circuit.</td></tr>
-<tr><td>Code tab</td><td>The code editor. Each board or chip in your circuit has its own tab here: type or paste its program, then press Simulate.</td></tr>
-<tr><td>Parts bin (right, top)</td><td>All parts, in groups. Type in the search box to find one. Drag a part onto the work area.</td></tr>
-<tr><td>Inspector (right, bottom)</td><td>Settings of the selected part (colour, resistance, voltage, address) and which of its pins are connected. While simulating it also shows live voltage and current.</td></tr>
+<tr><td>Breadboard tab</td><td>The work area where you build the circuit (Ctrl+1).</td></tr>
+<tr><td>Code tab</td><td>The code editor (Ctrl+2). Each board or chip in your circuit has its own tab here: type or paste its program, then press Simulate.</td></tr>
+<tr><td>Side by side tab</td><td>The circuit and the code next to each other (Ctrl+3). Drag the line between them to share the space.</td></tr>
+<tr><td>Parts bin (right, top)</td><td>All parts, in groups. Type in the search box to find one (Ctrl+F). Click a part to read about it in the Inspector. Drag it onto the work area, or double-click it to add it.</td></tr>
+<tr><td>Inspector (right, bottom)</td><td>The name and the settings of the selected part (colour, resistance, voltage, address), what the part does, and what each of its pins is joined to. While simulating it also shows live voltage and current.</td></tr>
 <tr><td>Serial Monitor / Shell (bottom)</td><td>Text from the board, and a box to send text to it. Drag its top edge to make it taller or shorter.</td></tr>
-<tr><td>Bottom toolbar</td><td>Rotate, Flip, Delete, Simulate / Stop, Zoom out, Zoom in, Fit in Window, Actual Size.</td></tr>
-<tr><td>Status bar</td><td>Messages, the pointer position in inches, and the version number.</td></tr>
-<tr><td>Green or yellow bar</td><td>Appears while simulating. Green tells you what you can click; yellow is a warning (see section 4).</td></tr>
+<tr><td>Bottom toolbar</td><td>Rotate left, Rotate right, Flip H, Flip V, Label, Delete, Simulate / Stop, Zoom out, Zoom in, Fit (the whole circuit) and Real size.</td></tr>
+<tr><td>Status bar</td><td>At the left, what you are doing and what you can do next. At the right, the pointer position in inches and the version number.</td></tr>
+<tr><td>Green or yellow bar</td><td>Appears while simulating. Green tells you what you can click; yellow is a warning, or a hint about the wiring (sections 3 and 4).</td></tr>
 </table>
-<p>The Parts bin, the Inspector and the Serial Monitor can be hidden with the × on each, and shown again from the View menu. View &gt; Presentation mode (F11) fills the screen, which is useful on a classroom projector.</p>
+<p>The Parts bin, the Inspector and the Serial Monitor can be hidden with the × on each, and shown again from the View menu. Drag the edges between them to change their sizes. View &gt; Presentation mode (F11) fills the screen, which is useful on a classroom projector.</p>
+<p><b>Right-click menus.</b> Right-click a part, a wire, a label, a breadboard or an empty place in the Breadboard tab, or the code and the board tabs in the Code tab. The menu shows what you can do there.</p>
 <h2>3. Building a circuit</h2>
-<p>Drag parts from the Parts bin, drop them on the breadboard, then join them with wires.</p>
-<p><b>The breadboard.</b> Each column of five holes (a to e, and f to j) is joined inside, like a real breadboard. The middle channel separates the two halves. The long red (+) and blue (−) rails along the edges are joined along their whole length. Point at a hole to see which holes are connected to it.</p>
-<p><b>Breadboards are parts.</b> The Parts bin starts with five sizes: full (830 points), half (400 points), mini (170 points), double (two halves joined, for ESP32, ESP8266 and the 8051 and ATmega development boards) and double full (two full boards joined, for the ATmega128 development board). Drag as many as you need onto the workspace. Click a breadboard by its edge (not a hole) to select it: drag it to move it, and the parts plugged into it move with it. Press Delete to remove it; its wires go too, the parts stay, and Ctrl+Z brings it back. The Inspector, View &gt; Breadboard size and the right-click menu change its size.</p>
+<p>Drag parts from the Parts bin, drop them on the breadboard, then join them with wires. Everything can be undone with Ctrl+Z and done again with Ctrl+Y.</p>
+<h3>The breadboard</h3>
+<p>Each column of five holes (a to e, and f to j) is joined inside, like a real breadboard. The middle channel separates the two halves. The long red (+) and blue (−) rails along the edges are joined along their whole length. Point at a hole to see which holes are joined to it. Holes that are in use, and the holes joined to them, are green.</p>
+<h3>Placing parts</h3>
+<p>While you drag a part over the breadboard, green rings show the holes its legs will go into. A red ring marks a hole that is already used; the part then goes to the nearest free place when you let go. When you select a part, a green dot marks each connected pin and a red dot each free pin.</p>
+<ul>
+<li>Turn: <b>]</b> and <b>[</b> (or Ctrl+R and Ctrl+Shift+R), the toolbar, or right-click. Any angle can be typed in the Inspector.</li>
+<li>Flip: <b>|</b>, the toolbar, or right-click. Printed text stays readable.</li>
+<li>Move: drag the part, or press the arrow keys to move it hole by hole. Its wires go with it.</li>
+</ul>
+<h3>Wires</h3>
+<p>Press the mouse button on a hole, a pin or the <b>leg of a part</b>, drag to another one and let go. You can also click one end and then the other. The wire starts at the hole, pin or leg where you pressed: the part itself stays where it is. Esc cancels a wire.</p>
+<ul>
+<li><b>One wire in each place.</b> A hole of the breadboard, or a pin of a board, takes one wire or one leg, as on a real breadboard. When you take a wire to a hole that is in use, it goes to a free hole of the same strip, which is joined to it inside. When no hole of the strip is free, or a pin of a board already has a wire, the wire is refused and the status bar says what to do: run one wire from the pin to an empty column or a rail, and join the others there.</li>
+<li>Drag the middle of a wire to add a bend; hold Shift for a right angle. Double-click a bend to remove it.</li>
+<li>Drag the end of a wire to move it to another hole or pin.</li>
+<li>Right-click a wire to change its colour or to make it straight or curved. New wires from + are red and from − (GND) are black; File &gt; Preferences and the Wire menu can change this.</li>
+</ul>
+<h3>Selecting, moving, cutting and copying</h3>
+<ul>
+<li>Click a part, a wire or the edge of a breadboard to select it. Click more with Shift, or draw a box round them on an empty place.</li>
+<li><b>Ctrl+A</b> selects everything: the parts, the wires, the labels and the breadboards. Then drag any of them to move the whole circuit to another place in the work area.</li>
+<li><b>Ctrl+X, Ctrl+C and Ctrl+V</b> cut, copy and paste what is selected, with the wires between the parts. Ctrl+Shift+V pastes in the same place. Ctrl+D makes a copy beside it. Del deletes it.</li>
+<li>Right-click &gt; <b>Lock in place</b> keeps a finished part or breadboard from being moved by accident.</li>
+</ul>
+<h3>Labels</h3>
+<p>Give a part a name that shows beside it, in a small coloured capsule: select the part and press <b>F2</b>, or use the <b>Label</b> button in the toolbar, right-click &gt; <b>Add a label…</b>, or double-click the part (a double-click on a board opens its code instead). Write the text and press Enter.</p>
+<ul>
+<li>Drag a label to put it where you want it; its tip keeps pointing at the part. It moves and turns with the part.</li>
+<li>Double-click a label to change its text. Right-click it for its colour (ten colours) and size (small, medium, large), or to remove it.</li>
+<li>Part &gt; <b>Label every part</b> writes a label beside each part at once. Labels are saved with the project and appear in an exported picture.</li>
+</ul>
+<h3>Hints about the wiring</h3>
+<p>VSA Simulator points out typical mistakes in plain words: both legs of a part in the same strip, a leg that is not joined to anything, a rail that has no power, an LED the wrong way round, or a circuit that is not closed. The hint appears in the status bar while you build, in the Inspector when you select the part, and in a yellow bar when you press Simulate. Point at the bar to read all the hints.</p>
+<h3>Stretching and bending legs</h3>
+<p>LEDs, resistors, diodes, capacitors, LDRs and thermistors have legs you can stretch and bend, as in real life. Hold <b>Alt</b> and drag the end of a leg to stretch it to another hole, or drag its middle to bend it. Without Alt, dragging from a leg always draws a wire.</p>
+<h3>Breadboards are parts</h3>
+<p>The Parts bin starts with five sizes: full (830 points), half (400 points), mini (170 points), double (two halves joined, for ESP32, ESP8266 and the 8051 and ATmega development boards) and double full (two full boards joined, for the ATmega128 development board). Drag as many as you need onto the work area. Click a breadboard by its edge (not a hole) to select it: drag it to move it, and the parts plugged into it move with it. Press Delete to remove it; its wires go too, the parts stay, and Ctrl+Z brings it back. The Inspector, View &gt; Breadboard size and the right-click menu change its size.</p>
 <p><b>Development boards plug in.</b> The 8051 and ATmega development boards have their header pins 0.9 inch apart. Drop one on a double breadboard and every pin lands in a hole, in rows h and l (or i and m). The free holes above and below each pin (rows f and g, m to o) take the wires to LEDs, buttons and other parts.</p>
-<p><b>Placing parts.</b> Parts with legs drop straight into the holes. When you select a part, a green dot marks each connected pin and a red dot each free pin.</p>
-<ul>
-<li>Rotate: Ctrl+R, the toolbar, or right-click. Any angle can be typed in the Inspector.
-</li>
-<li>Flip: the toolbar or right-click. Printed text stays readable.
-</li>
-<li>Duplicate: Ctrl+D. Delete: the Del key.
-</li>
-</ul>
-<p><b>Wires.</b> Click a hole or pin, then click (or drag to) another hole or pin. Esc cancels a wire.</p>
-<ul>
-<li>Drag the middle of a wire to add a bend; hold Shift for a right angle. Double-click a bend to remove it.
-</li>
-<li>Drag a wire end to move it to another hole.
-</li>
-<li>Right-click a wire to change its colour or make it straight or curved. File &gt; Preferences can make all new wires curved.
-</li>
-</ul>
-<p><b>Bendable legs.</b> LEDs, resistors, diodes, capacitors, LDRs and thermistors have legs you can stretch and bend, as in real life. Drag the end of a leg to stretch it; drag its middle to bend it. Hold Alt while dragging from a leg to start a wire instead.</p>
-<p>Everything can be undone with Ctrl+Z and redone with Ctrl+Y.</p>
+<h3>Moving the view</h3>
+<p>Turn the mouse wheel to zoom in or out at the pointer. Drag with the right mouse button (or hold Space and drag) to move the view. On a touchpad, move two fingers to move the view and pinch to zoom. Ctrl+0 shows the whole circuit, Ctrl+Shift+0 its real size on the screen.</p>
 <h2>4. Running a simulation</h2>
 <p>Press <b>Simulate</b> (F5) to start and <b>Stop</b> (or Esc) to end. Simulate needs at least one part and a power source: a battery, a supply, or a board.</p>
-<p>While it runs, you can keep changing the circuit and it updates at once. The simulation pauses while the window is minimised.</p>
+<p>While it runs, you can keep changing the circuit and it updates at once. Point at a hole or a pin to read its voltage. The simulation pauses while the window is minimised.</p>
 <p><b>Working with parts while simulating:</b></p>
 <table>
 <tr><th>Part</th><th>What to do</th></tr>
@@ -140,12 +159,12 @@
 <li>Where a board takes two languages, choose one in <b>Language</b> (for example Arduino C++ or MicroPython for the ESP32).</li>
 <li>Press <b>Simulate</b> (F5). The program is built and runs on the board. You do not need to export, compile or load any file.</li>
 </ol>
-<p>The line below the language box gives the most important facts for that board, for example which pin the on-board LED uses.</p>
+<p>The lines below the language box show which pins your circuit uses and what they are joined to (for example <b>13 → Red LED</b>), and the most important facts for that board, such as which pin the on-board LED uses.</p>
 <p><b>Building the code.</b> Arduino C++ (Uno, Nano, Mega 2560, the ATmega chips, ESP32 DevKit and ESP8266 NodeMCU) and AVR C are built inside VSA Simulator, with the same compilers and Arduino cores the Arduino IDE uses (avr-gcc for the AVR chips, the Espressif ESP32 core 3.3.9 and the ESP8266 core 3.1.2). Nothing is downloaded and nothing needs to be installed.</p>
 <ul>
 <li>Press <b>Check</b> (Ctrl+R) to look for mistakes without running the program, or <b>Simulate</b> (F5) to build and run it. The status bar shows the progress; press <b>Stop</b> to stop a build.</li>
 <li>While the code is being built, the <b>Simulate</b> button turns orange and shows <b>Building…</b>, and a card above the breadboard shows each step with a progress bar. A build usually takes about a second. The compiler gets itself ready in the background when the app opens, and the Arduino core and libraries come ready-built for the usual clocks (1, 8, 11.0592, 12, 16 and 20 MHz). Only an unusual clock adds a few seconds, once.</li>
-<li><b>Mistakes</b> are listed under the code with their line numbers, as in the Arduino IDE, and underlined in red in the code. Click a mistake to go to its line. Point at the red mark to read it again. Correct the code and press Simulate again.</li>
+<li><b>Mistakes</b> are listed under the code in plain words, with their line numbers, and underlined in red in the code. The grey text below each one is what the compiler says, as in the Arduino IDE. Click a mistake to go to its line. Start with the first one, because the others often come from it. Correct the code and press Simulate again.</li>
 <li>When the program is built, the status bar shows how much flash memory and RAM it uses. A program too big for the chip is reported as a mistake.</li>
 <li><b>Built-in libraries:</b> Wire (I2C), SPI, EEPROM, SoftwareSerial, Servo, LiquidCrystal, LiquidCrystal_I2C, DHT (DHT11/DHT22), Adafruit SSD1306 and Adafruit GFX (OLED). The ESP32 also has ESP32Servo and Preferences, and the ESP boards have their WiFi libraries, so programs that use them build as they do in the Arduino IDE. There is no board package to install in VSA Simulator. Write the <code>#include</code> line as in the Arduino IDE; there is nothing to copy or install.</li>
 <li>The program is built for the clock the board really has: 16 MHz on the Arduino boards, 240 MHz on the ESP32, 80 MHz on the ESP8266, the crystal chosen on a development board, or the crystal or internal clock of a bare chip.</li>
@@ -159,7 +178,17 @@
 <li><b>8051 assembly</b> is written as in Keil A51: labels, <code>ORG</code>, <code>END</code>, <code>EQU</code>, <code>BIT</code>, <code>DATA</code>, <code>DB</code>, <code>DW</code>, <code>DS</code>, numbers such as <code>30H</code>, <code>1010B</code> or <code>'A'</code>, register and bit names such as <code>P1</code>, <code>TMOD</code>, <code>TI</code> and <code>P1.0</code>, and <code>;</code> comments. <code>$MOD51</code> and <code>$INCLUDE</code> lines are accepted; the register names are always known.</li>
 <li>Mistakes are listed with their line numbers, as for Arduino code.</li>
 </ul>
-<p><b>The editor</b> works like the Arduino IDE: line numbers, colours for the code, automatic indents, matching brackets, Undo and Redo (Ctrl+Z, Ctrl+Y), Find and replace (Ctrl+F), Go to line (Ctrl+Alt+G), comment lines on or off (Ctrl+/), and bigger or smaller text with Ctrl and the mouse wheel. Right-click the code for all of these. Right-click a board's tab to change its language or copy all its code.</p>
+<p><b>Help while you type.</b></p>
+<ul>
+<li><b>Suggestions</b> open as you type, with the words of the language, your own names, and what each one does. Press Tab, or click one, to take it; Ctrl+Space opens the list.</li>
+<li>Point at a word such as <code>digitalWrite</code> to read what it does.</li>
+<li><b>Insert</b> puts a ready piece of code at the cursor, for example the lines that read a button, fade an LED or repeat something. Fill in the marked places; Tab goes to the next one.</li>
+<li><b>Tidy</b> (Ctrl+T) straightens the lines, so that you can see which lines belong together.</li>
+<li>Code copied from a web page or from Word often has curly quotes, hidden characters or line numbers. They are repaired when you paste.</li>
+<li>When the code is written for another language or board, a note above the code says so.</li>
+<li>When you change the code while it runs, press <b>Restart</b> in the note above the code to run the new code.</li>
+</ul>
+<p><b>The editor</b> works like the Arduino IDE: line numbers, colours for the code, automatic indents, matching brackets, Undo and Redo (Ctrl+Z, Ctrl+Y), Find and replace (Ctrl+F), Go to line (Ctrl+Alt+G), comment lines on or off (Ctrl+/), and bigger or smaller text with Ctrl and the mouse wheel. <b>Right-click the code</b> for a menu with all of these, with Cut, Copy and Paste. Right-click a board's tab to change its language or copy all its code. The <b>Side by side</b> tab (Ctrl+3) shows the circuit beside the code.</p>
 <p>The code is saved with the project (.vsasim file), so a project opens with its programs. Examples open with their code too: change it and press Simulate to see what your change does.</p>
 <p><b>MicroPython</b> runs as soon as you press Simulate. The simulator already contains MicroPython for the Pico W and the ESP32. For the ESP8266, add the firmware once, as described below.</p>
 <p><b>ESP8266 MicroPython firmware.</b> The MicroPython firmware for the ESP8266 is not included with VSA Simulator, because Espressif&#x27;s licence for the software inside it allows its use on ESP8266 chips only. You add it once:</p>
@@ -273,35 +302,53 @@
 </ul>
 <h2>12. Files, pictures, preferences and shortcuts</h2>
 <p><b>Projects</b> are saved as .vsasim files, which hold the circuit and the code of every board. Older .vrasim files still open. File &gt; Recent lists the last projects. File &gt; Close empties the work area until you choose New or Open.</p>
-<p><b>Examples.</b> File &gt; Examples holds ready-made circuits with their programs for every board and chip, from Blink to displays, sensors and motors. Choose the board, then the example. It opens as a new project: press Simulate (F5) to run it. The Code tab shows its program with comments: change it and press Simulate again. To keep your changes, use File &gt; Save as. The same examples are on GitHub.</p>
+<p><b>Examples.</b> File &gt; Examples holds ready-made circuits with their programs for every board and chip, from Blink to displays, sensors and motors. Choose the board, then the example, or use File &gt; Examples &gt; All examples… (Ctrl+Shift+O) to search all of them. It opens as a new project: press Simulate (F5) to run it. The Code tab shows its program with comments: change it and press Simulate again. To keep your changes, use File &gt; Save as. The same examples are on GitHub.</p>
 <p>For the ESP32 DevKit and the ESP8266 NodeMCU, every example comes in two languages with the same circuit: <b>Arduino C++</b> (as in the Arduino IDE with the Espressif board package) and <b>MicroPython</b> (as in Thonny). In File &gt; Examples they are listed as, for example, <b>ESP32 DevKit (Arduino C++)</b> and <b>ESP32 DevKit (MicroPython)</b>. The Arduino C++ examples are built when you first press Simulate, in about a second.</p>
 <p>For the ATmega8, ATmega16, ATmega32 and ATmega128, every example comes in two styles with the same circuit: <b>Arduino IDE style</b> (examples 01 to 11) and <b>plain C</b> for AVR Studio 4/6 (Microchip Studio) with avr-gcc (examples 12 to 22, whose names end in -C). So one chip, the heart of the Arduino boards, can be programmed both ways. The example circuits use neat wires with 90-degree turns, bundled side by side like a data bus.</p>
 <p><b>Export as picture</b> (Ctrl+E) saves the circuit as PNG (see-through background) or JPG (white background) at 300 to 600 dpi, with an optional title. Use it for worksheets and reports.</p>
-<p><b>Preferences</b> (File &gt; Preferences, Ctrl+,): align to grid, curvy wires, show grid, buzzer sound, and the breadboard for new projects.</p>
+<p><b>Preferences</b> (File &gt; Preferences, Ctrl+,): align to grid, colour power wires (red from +, black from −), curvy wires, show grid, buzzer sound, and the breadboard for new projects.</p>
+<p>Help &gt; Keyboard and mouse… shows these keys at any time.</p>
 <table>
 <tr><th>Action</th><th>Keys</th></tr>
 <tr><td>New, Open, Close</td><td>Ctrl+N, Ctrl+O, Ctrl+W</td></tr>
 <tr><td>Save, Save as</td><td>Ctrl+S, Ctrl+Shift+S</td></tr>
+<tr><td>Examples</td><td>Ctrl+Shift+O</td></tr>
 <tr><td>Export as picture</td><td>Ctrl+E</td></tr>
 <tr><td>Undo, Redo</td><td>Ctrl+Z, Ctrl+Y</td></tr>
+<tr><td>Select all</td><td>Ctrl+A</td></tr>
+<tr><td>Cut, Copy, Paste</td><td>Ctrl+X, Ctrl+C, Ctrl+V</td></tr>
+<tr><td>Paste in the same place</td><td>Ctrl+Shift+V</td></tr>
 <tr><td>Duplicate, Delete</td><td>Ctrl+D, Del</td></tr>
-<tr><td>Rotate</td><td>Ctrl+R</td></tr>
-<tr><td>Check the code for mistakes (in the Code tab)</td><td>Ctrl+R</td></tr>
+<tr><td>Move the selection one hole (five holes)</td><td>Arrow keys (with Shift)</td></tr>
+<tr><td>Rotate right, left</td><td>] or Ctrl+R, [ or Ctrl+Shift+R</td></tr>
+<tr><td>Flip left to right</td><td>|</td></tr>
+<tr><td>Write a label</td><td>F2</td></tr>
+<tr><td>Stretch or bend a leg</td><td>Alt + drag</td></tr>
 <tr><td>Simulate / Stop</td><td>F5 / Esc</td></tr>
-<tr><td>Zoom in, out, fit</td><td>Ctrl++, Ctrl+−, Ctrl+0</td></tr>
-<tr><td>Breadboard view</td><td>Ctrl+1</td></tr>
+<tr><td>Zoom</td><td>Mouse wheel, Ctrl++, Ctrl+−</td></tr>
+<tr><td>Whole circuit, real size</td><td>Ctrl+0, Ctrl+Shift+0</td></tr>
+<tr><td>Move the view</td><td>Drag with the right button, or Space + drag</td></tr>
+<tr><td>Breadboard, Code, Side by side</td><td>Ctrl+1, Ctrl+2, Ctrl+3</td></tr>
+<tr><td>Find a part (Breadboard tab)</td><td>Ctrl+F</td></tr>
 <tr><td>Serial Monitor</td><td>Ctrl+Shift+M</td></tr>
+<tr><td>Check the code for mistakes (Code tab)</td><td>Ctrl+R</td></tr>
+<tr><td>Suggestions while typing code</td><td>Ctrl+Space</td></tr>
+<tr><td>Tidy the code</td><td>Ctrl+T</td></tr>
 <tr><td>Find and replace in the code</td><td>Ctrl+F</td></tr>
 <tr><td>Comment lines in the code</td><td>Ctrl+/</td></tr>
 <tr><td>Code text size</td><td>Ctrl+mouse wheel, Ctrl+0</td></tr>
 <tr><td>Presentation mode</td><td>F11</td></tr>
 <tr><td>Preferences</td><td>Ctrl+,</td></tr>
+<tr><td>User Guide</td><td>F1</td></tr>
 </table>
 <h2>13. Troubleshooting</h2>
 <table>
 <tr><th>What you see</th><th>Likely cause and fix</th></tr>
 <tr><td>Simulate does nothing</td><td>There is no power source, or no parts. Add a battery, a supply or a board.</td></tr>
 <tr><td>A part shows a red dot on a pin</td><td>That pin is not connected. Push it into a hole or wire it.</td></tr>
+<tr><td>A wire is refused, or goes to another hole</td><td>The hole or pin already has a wire. Each takes only one. Use another hole of the same strip, or run one wire from the pin to a rail and join the others there (section 3).</td></tr>
+<tr><td>A leg does not stretch when you drag it</td><td>Dragging from a leg draws a wire. Hold Alt while you drag to stretch or bend the leg.</td></tr>
+<tr><td>A part cannot be moved</td><td>It is locked. Right-click it and choose Unlock.</td></tr>
 <tr><td>LED stays dark</td><td>It is the wrong way round (the longer leg, the anode, goes to +), or the voltage is too low for its colour (see section 6).</td></tr>
 <tr><td>LED burns out at once</td><td>No resistor. Add 220 Ω in series.</td></tr>
 <tr><td>&quot;Short circuit!&quot; warning</td><td>A wire goes straight from + to − of a battery.</td></tr>

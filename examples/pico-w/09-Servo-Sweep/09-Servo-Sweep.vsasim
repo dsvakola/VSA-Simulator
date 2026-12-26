@@ -12,7 +12,8 @@
    "flipV": false,
    "props": {
     "program": "\"\"\"\n  Servo Sweep\n  Turns a servo motor arm from 0 to 180 degrees and back again.\n\n  A hobby servo reads a pulse 50 times a second. A short pulse\n  (0.54 ms) turns the arm to 0 degrees, a long pulse (2.4 ms) to 180\n  degrees. The program works out the pulse for each angle.\n\n  The servo needs 5 V, so it takes its power from the VBUS pin.\n\n  The circuit:\n  - Servo signal (orange) -> GP16\n  - Servo V+ (red) -> VBUS\n  - Servo GND (brown) -> GND\n\n  The program also prints messages in the Shell, to show how a program can print text.\n\n  You can modify this code and save it with another file name to simulate in\n  VSA Simulator.\n\n  Written on 05 October 2026 by Prof. Dattaraj S. Vidyasagar\n  Modified on 04 November 2026 by Prof. Yash D. Vidyasagar\n\n  This example code is in the public domain.\n  For a great collection of example codes to simulate on VSA Simulator,\n  visit: https://github.com/dsvakola/VSA-Simulator\n  Or visit our official website: https://vsa.edu.in/\n  To check our collection of useful software, visit: https://github.com/dsvakola/software\n\"\"\"\n\nfrom machine import Pin, PWM\nimport time\n\nservo = PWM(Pin(16))\nservo.freq(50)   # 50 pulses every second, one every 20 ms\n\ndef set_angle(angle):\n    \"\"\"Turns the arm to `angle` degrees (0 to 180).\"\"\"\n    pulse_us = 544 + (2400 - 544) * angle // 180   # 544 to 2400 microseconds\n    servo.duty_u16(pulse_us * 65535 // 20000)      # share of the 20 ms cycle\n\nwhile True:\n    for angle in range(0, 181):        # 0 to 180 degrees, one at a time\n        set_angle(angle)\n        if angle % 10 == 0:              # print every 10 degrees\n            print(\"Servo angle:\", angle, \"degrees\")\n        time.sleep_ms(15)              # give the arm time to get there\n    for angle in range(180, -1, -1):   # and back again\n        set_angle(angle)\n        if angle % 10 == 0:              # print every 10 degrees\n            print(\"Servo angle:\", angle, \"degrees\")\n        time.sleep_ms(15)\n",
-    "programName": "09-Servo-Sweep.py"
+    "programName": "09-Servo-Sweep.py",
+    "exampleSource": "pico-w/09-Servo-Sweep"
    }
   },
   {
@@ -37,17 +38,17 @@
    "to": {
     "type": "pin",
     "part": "pico1",
-    "pin": "GND.8"
+    "pin": "GND.4"
    },
-   "color": "#f07c16",
+   "color": "#262626",
    "points": [
     {
      "x": 420.0,
-     "y": -2.0
+     "y": 118.0
     },
     {
      "x": 185.0,
-     "y": -2.0
+     "y": 118.0
     }
    ],
    "curved": false
@@ -68,11 +69,11 @@
    "points": [
     {
      "x": 430.0,
-     "y": -11.0
+     "y": -8.0
     },
     {
      "x": 15.0,
-     "y": -11.0
+     "y": -8.0
     }
    ],
    "curved": false
@@ -89,7 +90,7 @@
     "part": "pico1",
     "pin": "GP16"
    },
-   "color": "#2f9e44",
+   "color": "#f07c16",
    "points": [
     {
      "x": 440.0,

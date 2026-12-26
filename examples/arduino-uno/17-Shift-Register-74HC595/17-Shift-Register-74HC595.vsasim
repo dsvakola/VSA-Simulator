@@ -12,13 +12,15 @@
    "flipV": false,
    "props": {
     "program": ":100000000C9462000C945B040C9482040C948A009F\n:100010000C948A000C948A000C948A000C94FE03C1\n:100020000C948A000C948A000C948A000C948A0028\n:100030000C948A000C948A000C948A000C948A0018\n:100040000C94BA040C948A000C9439020C946B0240\n:100050000C948A000C948A000C948A000C948A00F8\n:100060000C948A000C948A0002000000090003022C\n:10007000000004050800000000000000000000006F\n:10008000010204081020408001020408102001022F\n:100090000408102040804004040404040404040202\n:1000A000020202020203030303030302020300002D\n:1000B0000000250028002B0000000000240027007D\n:1000C0002A009B0211241FBECFEFD8E0DEBFCDBFB8\n:1000D00011E0A0E0B1E0E2EEFCE002C005900D927C\n:1000E000A832B107D9F721E0A8E2B1E001C01D9222\n:1000F000A53DB207E1F710E0C2E6D0E004C02197C9\n:10010000FE010E946906C136D107C9F70E94AB04FF\n:100110000C946F060C940000CF93C82F60E088E029\n:100120000E94EF052C2F41E06CE08BE00E941D0641\n:1001300061E088E0CF910C94EF0561E08BE00E94D4\n:10014000B30561E088E00E94B30561E08CE00E94A5\n:10015000B30526E040E855E260E070E088E291E017\n:100160000C94E1011F93CF93DF93D0E0C0E011E046\n:10017000812F0C2E01C0880F0A94EAF70E948C0090\n:1001800065E071E088E291E00E9404034AE050E0FB\n:10019000BE0188E291E00E94C2036BE071E088E258\n:1001A00091E00E94170368EC70E080E090E00E940C\n:1001B00029052196C830D105D9F6C6E0D0E011E076\n:1001C000812F0C2E01C0880F0A94EAF70E948C0040\n:1001D00065E071E088E291E00E9404034AE050E0AB\n:1001E000BE0188E291E00E94C2036BE071E088E208\n:1001F00091E00E94170368EC70E080E090E00E94BC\n:1002000029052197E9F6DF91CF911F910895FC010F\n:10021000918D228D892F90E0805C9F4F821B9109E8\n:100220008F7399270895FC01918D828D981731F075\n:10023000828DE80FF11D858D90E008958FEF9FEF7F\n:100240000895FC01918D828D981761F0A28DAE0FFB\n:10025000BF2FB11D5D968C91928D9F5F9F73928F82\n:1002600090E008958FEF9FEF0895FC01538D448D2A\n:10027000252F30E0842F90E0821B930B541710F051\n:10028000CF9608950197089581E992E0892B49F06E\n:1002900080E090E0892B29F00E94910281110C945A\n:1002A00000000895FC01A48DA80FB92FB11DA35A19\n:1002B000BF4F2C91848D90E001968F739927848F86\n:1002C000A689B7892C93A089B1898C9183708064A9\n:1002D0008C93938D848D981306C00288F389E02D4A\n:1002E00080818F7D80830895CF93DF93EC01888D8B\n:1002F0008823B9F0AA89BB89E889F9898C9185FDA1\n:1003000003C0808186FD0DC00FB607FCF7CF8C912E\n:1003100085FFF2CF808185FFEDCFCE010E94520193\n:10032000E9CFDF91CF910895EF92FF920F931F9342\n:10033000CF93DF93EC0181E0888F9B8D8C8D981398\n:100340001AC0E889F989808185FF15C09FB7F894A4\n:10035000EE89FF896083E889F989808183708064F0\n:1003600080839FBF81E090E0DF91CF911F910F913B\n:10037000FF90EF900895F62E0B8D10E00F5F1F4F4A\n:100380000F731127E02E8C8D8E110CC00FB607FC59\n:10039000FACFE889F989808185FFF5CFCE010E94E7\n:1003A0005201F1CFEB8DEC0FFD2FF11DE35AFF4F02\n:1003B000F0829FB7F8940B8FEA89FB898081806275\n:1003C000CFCFCF92DF92EF92FF921F93CF93DF9325\n:1003D000EC016A017B01122FE889F98982E08083B0\n:1003E000C11481EED806E104F104A1F060E079E0E7\n:1003F0008DE390E0A70196010E9447062150310944\n:10040000410951095695479537952795211580E162\n:10041000380798F0E889F989108260E874E88EE17D\n:1004200090E0A70196010E94470621503109410939\n:1004300051095695479537952795EC85FD8530836D\n:10044000EE85FF852083188EEC89FD891083EA896B\n:10045000FB89808188698083EA89FB8980818F7D1F\n:100460008083DF91CF911F91FF90EF90DF90CF902D\n:1004700008951F920F920FB60F9211242F938F930E\n:100480009F93EF93FF93E0913801F09139018081C0\n:10049000E0913E01F0913F0182FD1BC0908180916F\n:1004A00041018F5F8F7320914201821741F0E091EB\n:1004B0004101F0E0E85DFE4F958F80934101FF918F\n:1004C000EF919F918F912F910F900FBE0F901F90E2\n:1004D00018958081F4CF1F920F920FB60F921124BE\n:1004E0002F933F934F935F936F937F938F939F933C\n:1004F000AF93BF93EF93FF9388E291E00E94520184\n:10050000FF91EF91BF91AF919F918F917F916F91EB\n:100510005F914F913F912F910F900FBE0F901F90C1\n:10052000189588E291E00E94070121E0892B09F4E7\n:1005300020E0822F0895E8E2F1E01382128288EE33\n:1005400093E0A0E0B0E084839583A683B78386E13F\n:1005500091E09183808385EC90E09587848784EC9B\n:1005600090E09787868780EC90E0918B808B81EC80\n:1005700090E0938B828B82EC90E0958B848B86EC61\n:1005800090E0978B868B118E128E138E148E0895A9\n:10059000AF92BF92CF92DF92EF92FF920F931F9391\n:1005A000CF93DF936C017B018B01040F151FEB01CF\n:1005B0005E01AE18BF08C017D10759F06991D60186\n:1005C000ED91FC910190F081E02DC6010995892BF8\n:1005D00079F7C501DF91CF911F910F91FF90EF90B7\n:1005E000DF90CF90BF90AF900895FB010190002065\n:1005F000E9F73197AF01461B570BDC01ED91FC91F8\n:100600000280F381E02D09946115710511F00C94BD\n:10061000F50290E080E00895DC01ED91FC910190FD\n:10062000F081E02D099464E271E00C94F5020F93DF\n:100630001F93CF93DF938C01D0E0C0E0611571056B\n:1006400019F00E94F502EC01C8010E9413038C0FFF\n:100650009D1FDF91CF911F910F9108958F929F92CF\n:10066000AF92BF92EF92FF920F931F93CF93DF93BE\n:10067000CDB7DEB7A1970FB6F894DEBF0FBECDBFE2\n:100680007C01FA01CB0119A2223008F42AE08E0184\n:100690000F5D1F4F822E912CB12CA12CBF01A50103\n:1006A00094010E944706F901CA016A300CF5605DA9\n:1006B000D8016E938D01232B242B252B79F790E005\n:1006C00080E0109721F0BD01C7010E94F502A196BC\n:1006D0000FB6F894DEBF0FBECDBFDF91CF911F9153\n:1006E0000F91FF90EF90BF90AF909F908F900895E3\n:1006F000695CDECFCF92DF92EF92FF920F931F9350\n:10070000CF93DF932115310581F4DC01ED91FC914C\n:100710000190F081E02D642FDF91CF911F910F9117\n:10072000FF90EF90DF90CF9009942A30310501F5CA\n:100730002AE077FF1DC06A017B01EC016DE20E9497\n:100740000C038C0144275527BA014C195D096E0929\n:100750007F092AE0CE010E942E03800F911FDF91B6\n:10076000CF911F910F91FF90EF90DF90CF90089560\n:10077000DF91CF911F910F91FF90EF90DF90CF907D\n:100780000C942E039A01AB01770F660B770B0C9438\n:100790007A03813039F018F0823051F008951092C8\n:1007A0006E00089580916F008D7F80936F00089593\n:1007B000809170008D7F8093700081E08093B00005\n:1007C0008091B100887F84608093B1001092B30063\n:1007D0000895CF93C82F80910001C8130DC0E8E69B\n:1007E000F0E084919FEF909300010E94C90360E0C4\n:1007F0008C2FCF910C94EF058FEFF7CF1F920F92B4\n:100800000FB60F9211242F933F934F935F936F93E3\n:100810007F938F939F93AF93BF93EF93FF938091B9\n:10082000C8019091C901A091CA01B091CB01892B57\n:100830008A2B8B2BD1F19091C501E091C601F091EB\n:10084000C7018081892780838091C8019091C90167\n:10085000A091CA01B091CB01181619061A061B0601\n:100860009CF48091C8019091C901A091CA01B091F6\n:10087000CB010197A109B1098093C8019093C901E7\n:10088000A093CA01B093CB01FF91EF91BF91AF91BB\n:100890009F918F917F916F915F914F913F912F9198\n:1008A0000F900FBE0F901F901895809100010E942D\n:1008B000E903EACF08951F920F920FB60F92112409\n:1008C0002F933F934F935F936F937F938F939F9358\n:1008D000AF93BF93EF93FF93E0910101F091020179\n:1008E0000995FF91EF91BF91AF919F918F917F916A\n:1008F0006F915F914F913F912F910F900FBE0F908D\n:100900001F9018951F920F920FB60F9211242F93DC\n:100910003F934F935F936F937F938F939F93AF9387\n:10092000BF93EF93FF93E0910301F09104010995C8\n:10093000FF91EF91BF91AF919F918F917F916F91B7\n:100940005F914F913F912F910F900FBE0F901F908D\n:100950001895089508950E9462050E94AA040E94B5\n:100960009D00C4E4D1E00E94B2002097E1F30E9410\n:100970004401F9CF1F920F920FB60F9211242F93BB\n:100980003F938F939F93AF93BF938091D1019091A9\n:10099000D201A091D301B091D4013091D00123E0D4\n:1009A000230F2D3768F126E8230F0296A11DB11DF4\n:1009B0002093D0018093D1019093D201A093D301D1\n:1009C000B093D4018091CC019091CD01A091CE0142\n:1009D000B091CF010196A11DB11D8093CC019093E0\n:1009E000CD01A093CE01B093CF01BF91AF919F9164\n:1009F0008F913F912F910F900FBE0F901F901895E0\n:100A00000196A11DB11DD4CF3FB7F8948091CC01C0\n:100A10009091CD01A091CE01B091CF0126B5A89BB8\n:100A200005C02F3F19F00196A11DB11D3FBFBA2F80\n:100A3000A92F982F8827BC01CD01620F711D811D40\n:100A4000911D42E0660F771F881F991F4A95D1F7C5\n:100A500008958F929F92AF92BF92CF92DF92EF92C2\n:100A6000FF926B017C010E9404054B015C01C114E3\n:100A7000D104E104F104E9F00E94A9040E940405F4\n:100A8000681979098A099B09683E734081059105B7\n:100A900070F321E0C21AD108E108F10888EE880E4F\n:100AA00083E0981EA11CB11CC114D104E104F1041F\n:100AB00029F7FF90EF90DF90CF90BF90AF909F907D\n:100AC0008F900895789484B5836084BD85B58360E4\n:100AD00085BDEEE6F0E0808181608083E1E8F0E0B2\n:100AE00082E08083808181608083E0E8F0E0808123\n:100AF00081608083E1EBF0E0808184608083E0EBC3\n:100B0000F0E080818160808387E880937A00109292\n:100B1000C1000895843081F028F48230E9F08330F8\n:100B2000F9F00895883071F0893091F08530B9F48A\n:100B3000809180008F7D03C0809180008F778093AB\n:100B4000800008958091B0008F778093B000089561\n:100B50008091B0008F7DF9CF84B58F7784BD0895E3\n:100B600084B58F7DFBCFCF93DF9390E0FC01E058FD\n:100B7000FF4F249189569F4FFC0184918823C9F02F\n:100B800090E0880F991FFC01E854FF4FA591B491A4\n:100B9000FC01E255FF4FC591D49161110DC09FB783\n:100BA000F8948C91209582238C9388812823288324\n:100BB0009FBFDF91CF910895623051F49FB7F894B1\n:100BC0003C91822F809583238C93E8812E2BEFCF4D\n:100BD0008FB7F894EC912E2B2C938FBFEACF1F93F5\n:100BE000CF93DF93282F30E0F901E759FF4F84912D\n:100BF000F901E058FF4FD491F901E956FF4FC49134\n:100C0000CC23A9F0162F81110E948A05EC2FF0E069\n:100C1000EE0FFF1FE255FF4FA591B4918FB7F894E7\n:100C2000EC91111108C0D095DE23DC938FBFDF91CA\n:100C3000CF911F910895DE2BF8CFFF920F931F9352\n:100C4000CF93DF93082F162FF42EC22FD8E06C2FEE\n:100C5000F11015C06170802F0E94EF05C69561E00C\n:100C6000812F0E94EF0560E0812F0E94EF05D15097\n:100C700071F7DF91CF911F910F91FF900895661F3B\n:100C80006627661F802F0E94EF05CC0FE8CFA1E2F8\n:100C90001A2EAA1BBB1BFD010DC0AA1FBB1FEE1FF6\n:100CA000FF1FA217B307E407F50720F0A21BB30B41\n:100CB000E40BF50B661F771F881F991F1A9469F7BD\n:100CC00060957095809590959B01AC01BD01CF0119\n:100CD0000895EE0FFF1F0590F491E02D0994F8940C\n:020CE000FFCF44\n:100CE200FF5A0400004C4544205100206973206FD4\n:100CF2006E00000000009401C80235017401070172\n:080D0200210113010D0A00009C\n:00000001FF\n",
-    "programName": "17-Shift-Register-74HC595.ino.standard.hex"
+    "programName": "17-Shift-Register-74HC595.ino.standard.hex",
+    "exampleSource": "arduino-uno/17-Shift-Register-74HC595",
+    "programBytes": "3338"
    }
   },
   {
    "id": "sr1",
    "kind": "74hc595",
-   "x": 49.0,
+   "x": 39.0,
    "y": 89.0,
    "rotation": 0,
    "flipH": false,
@@ -30,7 +32,7 @@
    "kind": "resistor",
    "x": 154.0,
    "y": 99.0,
-   "rotation": 90,
+   "rotation": -90,
    "flipH": false,
    "flipV": false,
    "props": {
@@ -41,12 +43,17 @@
    "id": "led1",
    "kind": "led",
    "x": 169.0,
-   "y": 124.0,
+   "y": 34.0,
    "rotation": 0,
    "flipH": false,
    "flipV": false,
    "props": {
-    "color": "red"
+    "color": "red",
+    "label": "Q7",
+    "tag": "1",
+    "tagAt": "0,-31",
+    "tagColor": "white",
+    "tagSize": "s"
    }
   },
   {
@@ -54,7 +61,7 @@
    "kind": "resistor",
    "x": 184.0,
    "y": 99.0,
-   "rotation": 90,
+   "rotation": -90,
    "flipH": false,
    "flipV": false,
    "props": {
@@ -65,12 +72,17 @@
    "id": "led2",
    "kind": "led",
    "x": 199.0,
-   "y": 124.0,
+   "y": 34.0,
    "rotation": 0,
    "flipH": false,
    "flipV": false,
    "props": {
-    "color": "red"
+    "color": "red",
+    "label": "Q6",
+    "tag": "1",
+    "tagAt": "0,-31",
+    "tagColor": "white",
+    "tagSize": "s"
    }
   },
   {
@@ -78,7 +90,7 @@
    "kind": "resistor",
    "x": 214.0,
    "y": 99.0,
-   "rotation": 90,
+   "rotation": -90,
    "flipH": false,
    "flipV": false,
    "props": {
@@ -89,12 +101,17 @@
    "id": "led3",
    "kind": "led",
    "x": 229.0,
-   "y": 124.0,
+   "y": 34.0,
    "rotation": 0,
    "flipH": false,
    "flipV": false,
    "props": {
-    "color": "red"
+    "color": "red",
+    "label": "Q5",
+    "tag": "1",
+    "tagAt": "0,-31",
+    "tagColor": "white",
+    "tagSize": "s"
    }
   },
   {
@@ -102,7 +119,7 @@
    "kind": "resistor",
    "x": 244.0,
    "y": 99.0,
-   "rotation": 90,
+   "rotation": -90,
    "flipH": false,
    "flipV": false,
    "props": {
@@ -113,12 +130,17 @@
    "id": "led4",
    "kind": "led",
    "x": 259.0,
-   "y": 124.0,
+   "y": 34.0,
    "rotation": 0,
    "flipH": false,
    "flipV": false,
    "props": {
-    "color": "red"
+    "color": "red",
+    "label": "Q4",
+    "tag": "1",
+    "tagAt": "0,-31",
+    "tagColor": "white",
+    "tagSize": "s"
    }
   },
   {
@@ -126,7 +148,7 @@
    "kind": "resistor",
    "x": 274.0,
    "y": 99.0,
-   "rotation": 90,
+   "rotation": -90,
    "flipH": false,
    "flipV": false,
    "props": {
@@ -137,12 +159,17 @@
    "id": "led5",
    "kind": "led",
    "x": 289.0,
-   "y": 124.0,
+   "y": 34.0,
    "rotation": 0,
    "flipH": false,
    "flipV": false,
    "props": {
-    "color": "red"
+    "color": "red",
+    "label": "Q3",
+    "tag": "1",
+    "tagAt": "0,-31",
+    "tagColor": "white",
+    "tagSize": "s"
    }
   },
   {
@@ -150,7 +177,7 @@
    "kind": "resistor",
    "x": 304.0,
    "y": 99.0,
-   "rotation": 90,
+   "rotation": -90,
    "flipH": false,
    "flipV": false,
    "props": {
@@ -161,12 +188,17 @@
    "id": "led6",
    "kind": "led",
    "x": 319.0,
-   "y": 124.0,
+   "y": 34.0,
    "rotation": 0,
    "flipH": false,
    "flipV": false,
    "props": {
-    "color": "red"
+    "color": "red",
+    "label": "Q2",
+    "tag": "1",
+    "tagAt": "0,-31",
+    "tagColor": "white",
+    "tagSize": "s"
    }
   },
   {
@@ -174,7 +206,7 @@
    "kind": "resistor",
    "x": 334.0,
    "y": 99.0,
-   "rotation": 90,
+   "rotation": -90,
    "flipH": false,
    "flipV": false,
    "props": {
@@ -185,12 +217,17 @@
    "id": "led7",
    "kind": "led",
    "x": 349.0,
-   "y": 124.0,
+   "y": 34.0,
    "rotation": 0,
    "flipH": false,
    "flipV": false,
    "props": {
-    "color": "red"
+    "color": "red",
+    "label": "Q1",
+    "tag": "1",
+    "tagAt": "0,-31",
+    "tagColor": "white",
+    "tagSize": "s"
    }
   },
   {
@@ -198,7 +235,7 @@
    "kind": "resistor",
    "x": 364.0,
    "y": 99.0,
-   "rotation": 90,
+   "rotation": -90,
    "flipH": false,
    "flipV": false,
    "props": {
@@ -209,12 +246,17 @@
    "id": "led8",
    "kind": "led",
    "x": 379.0,
-   "y": 124.0,
+   "y": 34.0,
    "rotation": 0,
    "flipH": false,
    "flipV": false,
    "props": {
-    "color": "red"
+    "color": "red",
+    "label": "Q0",
+    "tag": "1",
+    "tagAt": "0,-31",
+    "tagColor": "white",
+    "tagSize": "s"
    }
   }
  ],
@@ -228,7 +270,7 @@
    },
    "to": {
     "type": "hole",
-    "hole": "bp4"
+    "hole": "tp1"
    },
    "color": "#d62f2f",
    "points": [
@@ -237,8 +279,12 @@
      "y": 270.0
     },
     {
-     "x": 64.0,
+     "x": -6.0,
      "y": 270.0
+    },
+    {
+     "x": -6.0,
+     "y": 22.0
     }
    ],
    "curved": false
@@ -252,7 +298,7 @@
    },
    "to": {
     "type": "hole",
-    "hole": "bn3"
+    "hole": "tn1"
    },
    "color": "#262626",
    "points": [
@@ -261,8 +307,12 @@
      "y": 264.0
     },
     {
-     "x": 54.0,
+     "x": -12.0,
      "y": 264.0
+    },
+    {
+     "x": -12.0,
+     "y": 12.0
     }
    ],
    "curved": false
@@ -271,73 +321,39 @@
    "id": "w3",
    "from": {
     "type": "hole",
-    "hole": "bp1"
+    "hole": "a3"
    },
    "to": {
     "type": "hole",
-    "hole": "tp1"
+    "hole": "tp2"
    },
    "color": "#d62f2f",
-   "points": [
-    {
-     "x": 34.0,
-     "y": 252.0
-    },
-    {
-     "x": -8.0,
-     "y": 252.0
-    },
-    {
-     "x": -8.0,
-     "y": -12.0
-    },
-    {
-     "x": 34.0,
-     "y": -12.0
-    }
-   ],
+   "points": [],
    "curved": false
   },
   {
    "id": "w4",
    "from": {
     "type": "hole",
-    "hole": "bn2"
+    "hole": "a6"
    },
    "to": {
     "type": "hole",
-    "hole": "tn2"
+    "hole": "tn5"
    },
    "color": "#262626",
-   "points": [
-    {
-     "x": 44.0,
-     "y": 258.0
-    },
-    {
-     "x": -13.0,
-     "y": 258.0
-    },
-    {
-     "x": -13.0,
-     "y": -18.0
-    },
-    {
-     "x": 44.0,
-     "y": -18.0
-    }
-   ],
+   "points": [],
    "curved": false
   },
   {
    "id": "w5",
    "from": {
     "type": "hole",
-    "hole": "a4"
+    "hole": "a9"
    },
    "to": {
     "type": "hole",
-    "hole": "tp3"
+    "hole": "tp7"
    },
    "color": "#d62f2f",
    "points": [],
@@ -347,21 +363,17 @@
    "id": "w6",
    "from": {
     "type": "hole",
-    "hole": "b10"
+    "hole": "g10"
    },
    "to": {
     "type": "hole",
-    "hole": "tp9"
+    "hole": "tn10"
    },
-   "color": "#d62f2f",
+   "color": "#262626",
    "points": [
     {
-     "x": 114.0,
-     "y": 46.0
-    },
-    {
-     "x": 124.0,
-     "y": 46.0
+     "x": 134.0,
+     "y": 134.0
     }
    ],
    "curved": false
@@ -369,50 +381,13 @@
   {
    "id": "w7",
    "from": {
-    "type": "hole",
-    "hole": "a7"
-   },
-   "to": {
-    "type": "hole",
-    "hole": "tn8"
-   },
-   "color": "#262626",
-   "points": [
-    {
-     "x": 84.0,
-     "y": 42.0
-    },
-    {
-     "x": 114.0,
-     "y": 42.0
-    }
-   ],
-   "curved": false
-  },
-  {
-   "id": "w8",
-   "from": {
-    "type": "hole",
-    "hole": "j11"
-   },
-   "to": {
-    "type": "hole",
-    "hole": "bn9"
-   },
-   "color": "#262626",
-   "points": [],
-   "curved": false
-  },
-  {
-   "id": "w9",
-   "from": {
     "type": "pin",
     "part": "uno1",
     "pin": "D11"
    },
    "to": {
     "type": "hole",
-    "hole": "c6"
+    "hole": "a5"
    },
    "color": "#2f9e44",
    "points": [
@@ -421,14 +396,14 @@
      "y": -30.0
     },
     {
-     "x": 74.0,
+     "x": 64.0,
      "y": -30.0
     }
    ],
    "curved": false
   },
   {
-   "id": "w10",
+   "id": "w8",
    "from": {
     "type": "pin",
     "part": "uno1",
@@ -436,7 +411,7 @@
    },
    "to": {
     "type": "hole",
-    "hole": "c8"
+    "hole": "a7"
    },
    "color": "#1c7ed6",
    "points": [
@@ -445,14 +420,14 @@
      "y": -24.0
     },
     {
-     "x": 94.0,
+     "x": 84.0,
      "y": -24.0
     }
    ],
    "curved": false
   },
   {
-   "id": "w11",
+   "id": "w9",
    "from": {
     "type": "pin",
     "part": "uno1",
@@ -460,7 +435,7 @@
    },
    "to": {
     "type": "hole",
-    "hole": "c9"
+    "hole": "a8"
    },
    "color": "#f07c16",
    "points": [
@@ -469,8 +444,54 @@
      "y": -36.0
     },
     {
-     "x": 104.0,
+     "x": 94.0,
      "y": -36.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w10",
+   "from": {
+    "type": "hole",
+    "hole": "g9"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "g16"
+   },
+   "color": "#7048e8",
+   "points": [
+    {
+     "x": 104.0,
+     "y": 141.0
+    },
+    {
+     "x": 174.0,
+     "y": 141.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w11",
+   "from": {
+    "type": "hole",
+    "hole": "g8"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "g19"
+   },
+   "color": "#1c7ed6",
+   "points": [
+    {
+     "x": 94.0,
+     "y": 145.6
+    },
+    {
+     "x": 204.0,
+     "y": 145.6
     }
    ],
    "curved": false
@@ -479,21 +500,21 @@
    "id": "w12",
    "from": {
     "type": "hole",
-    "hole": "b5"
+    "hole": "g7"
    },
    "to": {
     "type": "hole",
-    "hole": "a16"
+    "hole": "g22"
    },
-   "color": "#f5c400",
+   "color": "#2f9e44",
    "points": [
     {
-     "x": 64.0,
-     "y": 38.0
+     "x": 84.0,
+     "y": 150.2
     },
     {
-     "x": 174.0,
-     "y": 38.0
+     "x": 234.0,
+     "y": 150.2
     }
    ],
    "curved": false
@@ -502,35 +523,44 @@
    "id": "w13",
    "from": {
     "type": "hole",
-    "hole": "f17"
+    "hole": "g6"
    },
    "to": {
     "type": "hole",
-    "hole": "bn14"
+    "hole": "g25"
    },
-   "color": "#262626",
-   "points": [],
+   "color": "#f07c16",
+   "points": [
+    {
+     "x": 74.0,
+     "y": 154.8
+    },
+    {
+     "x": 264.0,
+     "y": 154.8
+    }
+   ],
    "curved": false
   },
   {
    "id": "w14",
    "from": {
     "type": "hole",
-    "hole": "h4"
+    "hole": "g5"
    },
    "to": {
     "type": "hole",
-    "hole": "a19"
+    "hole": "g28"
    },
-   "color": "#7048e8",
+   "color": "#868e96",
    "points": [
     {
-     "x": 54.0,
-     "y": 97.0
+     "x": 64.0,
+     "y": 159.4
     },
     {
-     "x": 204.0,
-     "y": 97.0
+     "x": 294.0,
+     "y": 159.4
     }
    ],
    "curved": false
@@ -539,35 +569,44 @@
    "id": "w15",
    "from": {
     "type": "hole",
-    "hole": "f20"
+    "hole": "g4"
    },
    "to": {
     "type": "hole",
-    "hole": "bn16"
+    "hole": "g31"
    },
-   "color": "#262626",
-   "points": [],
+   "color": "#8d5524",
+   "points": [
+    {
+     "x": 54.0,
+     "y": 164.0
+    },
+    {
+     "x": 324.0,
+     "y": 164.0
+    }
+   ],
    "curved": false
   },
   {
    "id": "w16",
    "from": {
     "type": "hole",
-    "hole": "h5"
+    "hole": "g3"
    },
    "to": {
     "type": "hole",
-    "hole": "a22"
+    "hole": "g34"
    },
-   "color": "#8d5524",
+   "color": "#7048e8",
    "points": [
     {
-     "x": 64.0,
-     "y": 101.0
+     "x": 44.0,
+     "y": 168.6
     },
     {
-     "x": 234.0,
-     "y": 101.0
+     "x": 354.0,
+     "y": 168.6
     }
    ],
    "curved": false
@@ -576,35 +615,44 @@
    "id": "w17",
    "from": {
     "type": "hole",
-    "hole": "f23"
+    "hole": "c4"
    },
    "to": {
     "type": "hole",
-    "hole": "bn19"
+    "hole": "g37"
    },
-   "color": "#262626",
-   "points": [],
+   "color": "#f5c400",
+   "points": [
+    {
+     "x": 29.0,
+     "y": 74.0
+    },
+    {
+     "x": 29.0,
+     "y": 173.2
+    },
+    {
+     "x": 384.0,
+     "y": 173.2
+    }
+   ],
    "curved": false
   },
   {
    "id": "w18",
    "from": {
     "type": "hole",
-    "hole": "h6"
+    "hole": "d17"
    },
    "to": {
     "type": "hole",
-    "hole": "a25"
+    "hole": "tn15"
    },
-   "color": "#868e96",
+   "color": "#262626",
    "points": [
     {
-     "x": 74.0,
-     "y": 105.0
-    },
-    {
-     "x": 264.0,
-     "y": 105.0
+     "x": 194.0,
+     "y": 84.0
     }
    ],
    "curved": false
@@ -613,35 +661,36 @@
    "id": "w19",
    "from": {
     "type": "hole",
-    "hole": "f26"
+    "hole": "d20"
    },
    "to": {
     "type": "hole",
-    "hole": "bn21"
+    "hole": "tn17"
    },
    "color": "#262626",
-   "points": [],
+   "points": [
+    {
+     "x": 224.0,
+     "y": 84.0
+    }
+   ],
    "curved": false
   },
   {
    "id": "w20",
    "from": {
     "type": "hole",
-    "hole": "h7"
+    "hole": "d23"
    },
    "to": {
     "type": "hole",
-    "hole": "a28"
+    "hole": "tn20"
    },
-   "color": "#f07c16",
+   "color": "#262626",
    "points": [
     {
-     "x": 84.0,
-     "y": 109.0
-    },
-    {
-     "x": 294.0,
-     "y": 109.0
+     "x": 254.0,
+     "y": 84.0
     }
    ],
    "curved": false
@@ -650,35 +699,36 @@
    "id": "w21",
    "from": {
     "type": "hole",
-    "hole": "f29"
+    "hole": "d26"
    },
    "to": {
     "type": "hole",
-    "hole": "bn24"
+    "hole": "tn22"
    },
    "color": "#262626",
-   "points": [],
+   "points": [
+    {
+     "x": 284.0,
+     "y": 84.0
+    }
+   ],
    "curved": false
   },
   {
    "id": "w22",
    "from": {
     "type": "hole",
-    "hole": "h8"
+    "hole": "d29"
    },
    "to": {
     "type": "hole",
-    "hole": "a31"
+    "hole": "tn25"
    },
-   "color": "#2f9e44",
+   "color": "#262626",
    "points": [
     {
-     "x": 94.0,
-     "y": 113.0
-    },
-    {
-     "x": 324.0,
-     "y": 113.0
+     "x": 314.0,
+     "y": 84.0
     }
    ],
    "curved": false
@@ -687,35 +737,36 @@
    "id": "w23",
    "from": {
     "type": "hole",
-    "hole": "f32"
+    "hole": "d32"
    },
    "to": {
     "type": "hole",
-    "hole": "bn26"
+    "hole": "tn27"
    },
    "color": "#262626",
-   "points": [],
+   "points": [
+    {
+     "x": 344.0,
+     "y": 84.0
+    }
+   ],
    "curved": false
   },
   {
    "id": "w24",
    "from": {
     "type": "hole",
-    "hole": "h9"
+    "hole": "d35"
    },
    "to": {
     "type": "hole",
-    "hole": "a34"
+    "hole": "tn30"
    },
-   "color": "#1c7ed6",
+   "color": "#262626",
    "points": [
     {
-     "x": 104.0,
-     "y": 117.0
-    },
-    {
-     "x": 354.0,
-     "y": 117.0
+     "x": 374.0,
+     "y": 84.0
     }
    ],
    "curved": false
@@ -724,51 +775,19 @@
    "id": "w25",
    "from": {
     "type": "hole",
-    "hole": "f35"
+    "hole": "d38"
    },
    "to": {
     "type": "hole",
-    "hole": "bn29"
+    "hole": "tn32"
    },
    "color": "#262626",
-   "points": [],
-   "curved": false
-  },
-  {
-   "id": "w26",
-   "from": {
-    "type": "hole",
-    "hole": "h10"
-   },
-   "to": {
-    "type": "hole",
-    "hole": "a37"
-   },
-   "color": "#7048e8",
    "points": [
     {
-     "x": 114.0,
-     "y": 121.0
-    },
-    {
-     "x": 384.0,
-     "y": 121.0
+     "x": 404.0,
+     "y": 84.0
     }
    ],
-   "curved": false
-  },
-  {
-   "id": "w27",
-   "from": {
-    "type": "hole",
-    "hole": "f38"
-   },
-   "to": {
-    "type": "hole",
-    "hole": "bn31"
-   },
-   "color": "#262626",
-   "points": [],
    "curved": false
   }
  ]

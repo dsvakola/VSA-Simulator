@@ -98,7 +98,7 @@ export class Actions {
 
   private nothingToTurn(): void {
     const locked = this.app.editor.selectedParts().length > 0;
-    setStatus(locked ? "This part is locked in place. Right-click it to unlock it." : "Select a part first: click it.", "warn");
+    setStatus(locked ? "This part is locked in place. Right-click it and choose Unlock." : "Select a part first: click it.", "warn");
   }
 
   async setAngle(): Promise<void> {

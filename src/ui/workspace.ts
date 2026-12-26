@@ -1952,7 +1952,6 @@ export class Workspace {
     const p = ed.selection?.type === "part" ? ed.part(ed.selection.id) : undefined;
     const def = p ? ed.defs.get(p.kind) : undefined;
     const moving = this.movingOf(what);
-    ed.checkpoint();
     if (p && def && this.alignToGrid && !far) {
       // To the next place in that direction where the pins fit: the rails and
       // the rows are not evenly spaced.
@@ -1960,16 +1959,36 @@ export class Workspace {
         const s = this.snap(def, p, p.x + dx * PITCH * k, p.y + dy * PITCH * k, moving);
         const along = (s.x - p.x) * dx + (s.y - p.y) * dy;
         const across = Math.abs((s.x - p.x) * dy) + Math.abs((s.y - p.y) * dx);
-        if (along <= 0 || across > 3) continue;
+        if (along <= 0 || across > 3 || !this.fits(what, s.x - p.x, s.y - p.y, moving)) continue;
+        ed.checkpoint();
         ed.moveCarried(what, s.x - p.x, s.y - p.y);
         ed.endMove();
         return true;
       }
     }
-    const step = PITCH * (far ? 5 : 1);
+    // Over the holes that are in use, to the next place where every leg fits.
+    let step = PITCH * (far ? 5 : 1);
+    for (let k = 0; k < 80 && !this.fits(what, dx * step, dy * step, moving); k++) step += PITCH;
+    ed.checkpoint();
     ed.moveCarried(what, dx * step, dy * step, this.freeHole(moving));
     ed.endMove();
     return true;
+  }
+
+  /** True if no leg would come into a used hole when `what` moves by (dx, dy). */
+  private fits(what: Carried, dx: number, dy: number, moving: Moving): boolean {
+    if (what.boards.size) return true;
+    return [...what.parts].every(([id, at]) => {
+      const p = this.editor.part(id);
+      const def = p ? this.editor.defs.get(p.kind) : undefined;
+      if (!p || !def) return true;
+      const there = { ...p, x: at.x + dx, y: at.y + dy };
+      return def.pins.every((pin) => {
+        const q = pinWorld(there, def, pin.name);
+        const h = q ? this.holeNear(q) : null;
+        return !h || this.takenBy(h.id, moving) === null;
+      });
+    });
   }
 
   // ---------- Copy and paste ----------

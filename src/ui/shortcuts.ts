@@ -54,7 +54,7 @@ const LIST: Array<[string, Array<[string, string]>]> = [
   [
     "Code",
     [
-      ["Ctrl+Space", "Suggestions (Enter takes one)"],
+      ["Ctrl+Space", "Suggestions (Tab takes one)"],
       ["Ctrl+R", "Check the code for mistakes"],
       ["Ctrl+T", "Tidy the code"],
       ["Ctrl+F", "Find and replace"],

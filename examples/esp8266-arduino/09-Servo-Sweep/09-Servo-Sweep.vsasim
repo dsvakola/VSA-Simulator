@@ -40,7 +40,7 @@
     "part": "esp1",
     "pin": "GND.1"
    },
-   "color": "#f07c16",
+   "color": "#262626",
    "points": [
     {
      "x": 420.0,
@@ -98,7 +98,7 @@
     "part": "esp1",
     "pin": "D1"
    },
-   "color": "#2f9e44",
+   "color": "#f07c16",
    "points": [
     {
      "x": 440.0,
