@@ -6,7 +6,8 @@ import { PLACED_FLIPPED, circuitProps } from "../editor";
 import { partTransform, pinLocal, toWorldPoint, type Point } from "../geometry";
 import { partTitle, pinTitle } from "./names";
 import { LEGS, drawLive, drawPart, legPoints, legTip } from "./parts";
-import { el, setAttr, unmirrorText } from "./svg";
+import { ServoArm } from "./servoarm";
+import { el, readableLive, setAttr, unmirrorText } from "./svg";
 import { TAG_PROPS } from "./tags";
 import { darker, wirePath } from "./wires";
 
@@ -41,7 +42,9 @@ export class PartView {
   private bodyKey = "";
   private hitKey = "";
   private markKey = "";
-  private liveText = "";
+  private liveKey = "";
+  /** The arm of a servo while it runs. */
+  private arm: ServoArm | null = null;
   /** The box of the drawing in the part's own coordinates, once it is known. */
   private drawn: { x: number; y: number; width: number; height: number } | null = null;
 
@@ -86,11 +89,21 @@ export class PartView {
   }
 
   /** The live effects: light, sound waves, a display's picture. */
-  drawState(p: PlacedPart, look: Pick<PartLook, "running" | "state" | "pressed">): void {
-    const text = look.running ? drawLive(this.def, p.props, look.state, look.pressed) : "";
-    if (text === this.liveText) return;
-    this.liveText = text;
-    this.live.innerHTML = text;
+  private drawState(p: PlacedPart, look: PartLook): void {
+    const drawing = look.running ? drawLive(this.def, p.props, look.state, look.pressed) : "";
+    const angle = this.def.kind === "servo" && look.running ? look.state?.channels[0] : undefined;
+    // The drawing of a running servo stays; only its arm and its angle change.
+    const key = `${p.flipH}${p.flipV}${p.rotation}${angle === undefined ? drawing : "arm"}`;
+    if (key === this.liveKey) {
+      if (angle !== undefined) this.arm?.turnTo(angle * 180);
+      return;
+    }
+    this.liveKey = key;
+    this.live.innerHTML = drawing;
+    readableLive(this.live, p);
+    const horn = this.live.querySelector(".servo-horn");
+    const text = this.live.querySelector(".servo-angle");
+    this.arm = horn && text && angle !== undefined ? new ServoArm(horn, text, angle * 180) : null;
   }
 
   /** The box of the drawing. It cannot be measured while the workspace is

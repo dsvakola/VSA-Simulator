@@ -14,11 +14,12 @@ use crate::avr::{self, Avr, PinOut};
 use crate::esp32::{self, Esp32};
 use crate::esp8266::{self, Esp8266};
 use crate::mcs51::{self, Mcs51};
-use crate::pins::{Device, PinBus, Target};
+use crate::pins::{Device, PinBus, Servo, Target};
 use crate::project::{self, Project};
 use crate::pyhelp::{self, Mistake};
 use crate::rp2040::{self, Pico};
-use crate::sim::{self, PinDrive, Screen, SimInput, SimResult};
+use crate::servo::Arm;
+use crate::sim::{self, PartState, PinDrive, Screen, SimInput, SimResult};
 
 /// Board kinds that run AVR programs.
 pub fn runs_avr(kind: &str) -> bool {
@@ -1068,10 +1069,10 @@ struct BoardRun {
     tx_ms: f64,
     /// Program time when this chip started, to tell its own clock.
     start_ms: f64,
-    /// Servo angles (degrees) and shift register outputs at the last solve.
+    /// Shift register outputs and display contents at the last solve.
     parts_sig: Vec<u32>,
-    /// Servo angles kept between pulses: a servo holds its position.
-    angles: BTreeMap<String, f64>,
+    /// The arms of the servos on this board.
+    arms: BTreeMap<String, Arm>,
     /// The header pin each servo's signal wire goes to.
     servo_pins: BTreeMap<String, String>,
     /// Unfinished lines from Serial1 to Serial3 (Mega).
@@ -1148,7 +1149,7 @@ impl BoardRun {
             tx_ms: 1e9,
             start_ms: 0.0,
             parts_sig: Vec::new(),
-            angles: BTreeMap::new(),
+            arms: BTreeMap::new(),
             servo_pins: BTreeMap::new(),
             aux_lines: Default::default(),
             aux_ready: String::new(),
@@ -1450,15 +1451,17 @@ impl BoardRun {
         }
     }
 
-    /// Servo angles and shift register outputs, to notice changes.
-    fn parts_sig(&self, now_ms: f64) -> Vec<u32> {
+    /// Shift register outputs and display contents, to notice changes.
+    /// Servo arms are not among them: they turn without a change in the
+    /// circuit (see `turn_arms`).
+    fn parts_sig(&self) -> Vec<u32> {
         let Some(bus) = self.bus() else {
             return Vec::new();
         };
         bus.devices
             .iter()
-            .map(|(id, d)| match d {
-                Device::Servo(_) => self.servo_angle(id, d, now_ms).round() as u32,
+            .map(|(_, d)| match d {
+                Device::Servo(_) => 0,
                 Device::Shift595(r) => u32::from(r.latch),
                 Device::Sonar(_) => 0,
                 Device::I2c(i) => i.target.rev(),
@@ -1468,25 +1471,39 @@ impl BoardRun {
             .collect()
     }
 
-    /// A servo's angle from its last control pulse (544 µs = 0°, 2400 µs =
-    /// 180°, as the Arduino Servo library), or from the pin's PWM at 50 Hz.
-    fn servo_angle(&self, id: &str, d: &Device, now_ms: f64) -> f64 {
-        let Device::Servo(s) = d else {
-            return 0.0;
-        };
+    /// The angle a servo is told to go to, from its last control pulse
+    /// (544 µs = 0°, 2400 µs = 180°, as the Arduino Servo library), or from
+    /// the pin's PWM at 50 Hz. None when it gets no pulses.
+    fn servo_target(&self, id: &str, s: &Servo, now_ms: f64) -> Option<f64> {
         let chip_ms = now_ms - self.start_ms;
         let from_pulse = |us: f64| ((us - 544.0) / (2400.0 - 544.0) * 180.0).clamp(0.0, 180.0);
         if s.pulse_at / 1000.0 > chip_ms - 100.0 {
-            return from_pulse(s.pulse_us);
+            return Some(from_pulse(s.pulse_us));
         }
         let name = self.servo_pins.get(id);
         if let Some(Out::Level(d)) = name.and_then(|n| self.pin_state(n)) {
             let us = d * 20_000.0;
             if (400.0..3000.0).contains(&us) {
-                return from_pulse(us);
+                return Some(from_pulse(us));
             }
         }
-        self.angles.get(id).copied().unwrap_or(90.0)
+        None
+    }
+
+    /// Turns the servo arms for `ms` milliseconds towards their angles.
+    fn turn_arms(&mut self, ms: f64, now_ms: f64) {
+        let targets: Vec<(String, Option<f64>)> = self
+            .bus()
+            .into_iter()
+            .flat_map(|bus| &bus.devices)
+            .filter_map(|(id, d)| match d {
+                Device::Servo(s) => Some((id.clone(), self.servo_target(id, s, now_ms))),
+                _ => None,
+            })
+            .collect();
+        for (id, to) in targets {
+            self.arms.entry(id).or_default().turn(to, ms);
+        }
     }
 
     /// The state of every I/O pin, with PWM rounded so a steady PWM does not
@@ -2090,6 +2107,12 @@ pub struct Machine {
     since_solve: f64,
 }
 
+/// Shows a servo's arm in its state: channel 0 is the angle as a part of 180°.
+fn show_arm(st: &mut PartState, arm: &Arm) {
+    st.channels = vec![arm.at / 180.0];
+    st.level = arm.at;
+}
+
 impl Machine {
     pub fn new(project: Project, input: SimInput) -> Result<Self, String> {
         let mut m = Machine {
@@ -2212,6 +2235,7 @@ impl Machine {
             left -= dt;
             for b in &mut self.boards {
                 b.run(dt);
+                b.turn_arms(dt, self.ms + dt);
                 b.tx_ms += dt;
                 if b.has_serial() {
                     b.tx_ms = 0.0;
@@ -2219,11 +2243,10 @@ impl Machine {
             }
             self.ms += dt;
             self.since_solve += dt;
-            let now = self.ms;
             let changed = self
                 .boards
                 .iter()
-                .any(|b| b.outs() != b.outs || b.parts_sig(now) != b.parts_sig || b.adc_waiting());
+                .any(|b| b.outs() != b.outs || b.parts_sig() != b.parts_sig || b.adc_waiting());
             if (changed || self.dirty) && self.since_solve >= 2.0 {
                 out.result = Some(self.solve());
             }
@@ -2234,6 +2257,9 @@ impl Machine {
             && self.since_solve > 30.0
         {
             out.result = Some(self.solve());
+        }
+        if self.show_arms() {
+            out.result = self.last.clone();
         }
         for b in &mut self.boards {
             let text = b.take_serial();
@@ -2251,6 +2277,24 @@ impl Machine {
         out
     }
 
+    /// Puts the servo arms into the last result, where they are now. True when
+    /// one of them has moved. The circuit need not be solved for that.
+    fn show_arms(&mut self) -> bool {
+        let Some(last) = &mut self.last else {
+            return false;
+        };
+        let mut moved = false;
+        for (id, arm) in self.boards.iter().flat_map(|b| &b.arms) {
+            if let Some(st) = last.parts.get_mut(id) {
+                if (st.level - arm.at).abs() > 0.05 {
+                    show_arm(st, arm);
+                    moved = true;
+                }
+            }
+        }
+        moved
+    }
+
     /// Solves the circuit with the current pin drives and feeds the pin
     /// voltages back into the chips.
     fn solve(&mut self) -> SimResult {
@@ -2265,7 +2309,7 @@ impl Machine {
                 BTreeMap::new()
             };
             drives.extend(b.drives.iter().map(|(k, v)| (k.clone(), *v)));
-            b.parts_sig = b.parts_sig(self.ms);
+            b.parts_sig = b.parts_sig();
             // Shift register outputs drive the circuit like board pins.
             if let Some(bus) = b.bus() {
                 for (id, d) in &bus.devices {
@@ -2307,17 +2351,6 @@ impl Machine {
             if let Some(st) = res.parts.get_mut(&b.id) {
                 st.channels = vec![led, if b.tx_ms < 60.0 { 1.0 } else { 0.0 }];
             }
-            // Servo arms: channel 0 is the angle as a fraction of 180°.
-            let servos: Vec<(String, f64)> = b
-                .bus()
-                .map(|bus| {
-                    bus.devices
-                        .iter()
-                        .filter(|(_, d)| matches!(d, Device::Servo(_)))
-                        .map(|(id, d)| (id.clone(), b.servo_angle(id, d, self.ms)))
-                        .collect()
-                })
-                .unwrap_or_default();
             // I2C displays: power them as the circuit does, and show their picture.
             if let Some(bus) = b.bus_mut() {
                 let ids: Vec<String> = bus
@@ -2353,14 +2386,11 @@ impl Machine {
             if let Some(n) = notice {
                 res.warnings.push(n);
             }
-            for (id, angle) in servos {
-                if let Some(st) = res.parts.get_mut(&id) {
-                    if st.on {
-                        b.angles.insert(id.clone(), angle);
-                    }
-                    let held = b.angles.get(&id).copied().unwrap_or(90.0);
-                    st.channels = vec![held / 180.0];
-                    st.level = held;
+            // A servo keeps its place, also when its signal wire is taken off.
+            for (id, arm) in &mut b.arms {
+                if let Some(st) = res.parts.get_mut(id) {
+                    arm.powered = st.on && !st.burnt;
+                    show_arm(st, arm);
                 }
             }
         }
@@ -3108,6 +3138,54 @@ mod tests {
         assert!(res.parts["led0"].on, "{kind}: Q0 LED off\n{t}");
         let angle = res.parts["sv1"].level;
         assert!((angle - 92.7).abs() < 4.0, "{kind}: servo at {angle}\n{t}");
+    }
+
+    /// A servo needs time to turn: its arm passes every angle on the way.
+    #[test]
+    fn a_servo_arm_turns_from_one_angle_to_the_next() {
+        let program = "from machine import Pin, PWM\n\
+            from time import sleep_ms\n\
+            s = PWM(Pin(15))\n\
+            s.freq(50)\n\
+            s.duty_ns(544000)\n\
+            sleep_ms(1000)\n\
+            print('go')\n\
+            s.duty_ns(2400000)\n\
+            sleep_ms(3000)\n";
+        let mut p = Project::default();
+        p.parts
+            .push(part("b1", "pico-w", &[("program", program)]));
+        p.parts.push(part("sv1", "servo", &[]));
+        p.wires.push(wire(("b1", "GP15"), ("sv1", "SIG")));
+        p.wires.push(wire(("sv1", "V+"), ("b1", "VBUS")));
+        p.wires.push(wire(("sv1", "GND"), ("b1", "GND.1")));
+        let mut m = Machine::new(p, SimInput::default()).expect("machine");
+        let mut text = String::new();
+        while !text.contains("go") && m.ms < 10_000.0 {
+            let out = m.step(10.0);
+            text.extend(out.serial.into_values());
+        }
+        let at = |m: &Machine| m.last.as_ref().expect("result").parts["sv1"].level;
+        assert!(text.contains("go"), "{text}");
+        assert!(at(&m) < 10.0, "servo at {}", at(&m));
+        // The window gets a picture of every step on the way to 180°.
+        let (from, mut before, mut pictures, mut there) = (m.ms, at(&m), 0, None);
+        while m.ms < from + 1500.0 {
+            let shown = m.step(10.0).result.is_some();
+            let now = at(&m);
+            assert!(now >= before - 0.5, "went back from {before} to {now}");
+            assert!(now - before < 5.0, "jumped from {before} to {now}");
+            if now - before > 0.5 && shown {
+                pictures += 1;
+            }
+            if now > 179.0 && there.is_none() {
+                there = Some(m.ms - from);
+            }
+            before = now;
+        }
+        let took = there.expect("reached 180 degrees");
+        assert!((300.0..800.0).contains(&took), "took {took} ms");
+        assert!(pictures > 30, "{pictures} pictures");
     }
 
     #[test]

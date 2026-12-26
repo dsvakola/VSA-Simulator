@@ -13,15 +13,25 @@ export function setAttr(node: Element, name: string, value: string): void {
   if (node.getAttribute(name) !== value) node.setAttribute(name, value);
 }
 
-/** A mirrored part would show its writing back to front. Each text is put in
- *  a group that the style sheet mirrors again about the text's own centre. */
-export function unmirrorText(body: SVGGElement, h: boolean, v: boolean): void {
+/** A mirrored part would show its writing back to front. Each text and each
+ *  display (class "readable") is put in a group that the style sheet mirrors
+ *  again about its own centre. */
+export function unmirrorText(body: SVGGElement, h: boolean, v: boolean, what = "text, .readable"): void {
   if (!h && !v) return;
-  for (const t of body.querySelectorAll<SVGTextElement>("text")) {
+  for (const t of body.querySelectorAll<SVGGraphicsElement>(what)) {
     const g = el("g", { class: `unmirror ${h ? "h" : ""}${v ? "v" : ""}` });
     t.replaceWith(g);
     g.appendChild(t);
   }
+}
+
+/** What a running part shows: displays as `unmirrorText` does it, and values
+ *  (an angle, volts) also the right way up when the part is upside down. */
+export function readableLive(live: SVGGElement, p: { flipH: boolean; flipV: boolean; rotation: number }): void {
+  const turned = ((p.rotation % 360) + 360) % 360;
+  const over = turned > 90 && turned < 270;
+  unmirrorText(live, p.flipH, p.flipV, ".readable");
+  unmirrorText(live, p.flipH !== over, p.flipV !== over, "text");
 }
 
 const STYLE_PROPS = [

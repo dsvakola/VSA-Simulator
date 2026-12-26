@@ -4,6 +4,7 @@
 // gradients in defs.ts. The workspace adds invisible hit circles on the pins.
 import type { PartDef, PinDef, Point, Screen } from "../api";
 import { lcdGlyph } from "./lcdfont";
+import { SHAFT, armTurn } from "./servoarm";
 
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const FONT = `font-family="Segoe UI, Arial, sans-serif"`;
@@ -236,6 +237,8 @@ function thermistor(): string {
 /** Segments A..G of the digit, slightly slanted as on real displays. */
 const SEGMENTS = ["M25 22.5h12", "M39.6 25l-0.7 12", "M38.6 43l-0.7 12", "M23.4 57.5h12", "M20.6 43l-0.7 12", "M21.6 25l-0.7 12", "M24.5 40h12"];
 const SEG_DP = { x: 43, y: 57.5 };
+/** An invisible box as large as the face, so that the digit keeps its place. */
+const SEG_BOX = `<rect x="6" y="16" width="48" height="48" fill="none"/>`;
 
 /** Small pin names printed along one edge of the display, one under each pin. */
 const pinRow = (names: string[], y: number): string =>
@@ -249,7 +252,7 @@ function sevenSegment(commonAnode: boolean): string {
   for (const x of [10, 20, 30, 40, 50]) pins += leg(x, 6, 16, 2.2) + leg(x, 64, 74, 2.2);
   return `${pins}<rect x="4" y="14" width="52" height="52" rx="1.5" fill="#2a2a2a"/><rect x="6" y="16" width="48" height="48" fill="#141414"/>
     <rect x="4" y="14" width="52" height="52" rx="1.5" fill="url(#g-shade-v)" opacity="0.35"/>
-    ${SEGMENTS.map(seg).join("")}<circle cx="${SEG_DP.x}" cy="${SEG_DP.y}" r="2" fill="#6b6b6b"/>
+    <g class="readable">${SEG_BOX}${SEGMENTS.map(seg).join("")}<circle cx="${SEG_DP.x}" cy="${SEG_DP.y}" r="2" fill="#6b6b6b"/></g>
     ${vlabel(10.5, 40, commonAnode ? "FND507 · CA" : "FND500 · CC", 3.6, "#bdbdbd", "middle")}
     ${pinRow(["G", "F", "COM", "A", "B"], 19.8)}${pinRow(["E", "D", "COM", "C", "DP"], 63.2)}`;
 }
@@ -346,16 +349,16 @@ function buzzer(): string {
     <path d="M18.6 17.6h4.4M20.8 15.4v4.4" stroke="#fff" stroke-width="1.4"/><path d="M18.8 32.4h4" stroke="#b9bdc2" stroke-width="1.4"/>`;
 }
 
-/** The servo's white horn, turned to `deg` (0° points right, 90° up, 180° left). */
+/** The servo's white horn, turned to `deg`. */
 function servoArm(deg: number): string {
-  const a = (deg * Math.PI) / 180;
-  const x = 22 + 34 * Math.cos(a);
-  const y = 30 - 34 * Math.sin(a);
+  const { x, y } = SHAFT;
+  const reach = 34;
   // A dark outline and holes keep the white horn visible on the white canvas.
-  const hole = (t: number): string => `<circle cx="${(22 + (x - 22) * t).toFixed(1)}" cy="${(30 + (y - 30) * t).toFixed(1)}" r="1.1" fill="#5a6066"/>`;
-  return `<circle cx="22" cy="30" r="10" fill="#3a3f45"/><path d="M22 30L${x.toFixed(1)} ${y.toFixed(1)}" stroke="#3a3f45" stroke-width="8.4" stroke-linecap="round"/>
-    <circle cx="22" cy="30" r="9" fill="#f2f2f2"/><path d="M22 30L${x.toFixed(1)} ${y.toFixed(1)}" stroke="#f2f2f2" stroke-width="6.4" stroke-linecap="round"/>
-    ${hole(0.55)}${hole(0.75)}${hole(0.95)}<circle cx="22" cy="30" r="2.4" fill="#c9cdd1" stroke="#5a6066" stroke-width="0.6"/>`;
+  const hole = (t: number): string => `<circle cx="${x + reach * t}" cy="${y}" r="1.1" fill="#5a6066"/>`;
+  const bar = (color: string, r: number, width: number): string =>
+    `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}"/><path d="M${x} ${y}h${reach}" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>`;
+  return `<g class="servo-horn" transform="${armTurn(deg)}">${bar("#3a3f45", 10, 8.4)}${bar("#f2f2f2", 9, 6.4)}
+    ${hole(0.55)}${hole(0.75)}${hole(0.95)}<circle cx="${x}" cy="${y}" r="2.4" fill="#c9cdd1" stroke="#5a6066" stroke-width="0.6"/></g>`;
 }
 
 /** A small servo seen from above. Its three wires end in a plug: brown is
@@ -370,7 +373,7 @@ function servo(): string {
     ${wire("M74 16.2H78Q84 16.2 86 10.2T93 4.2H114Q120 4.2 120 10V15", "#f07b16")}
     <rect x="0" y="12" width="76" height="36" rx="2.4" fill="#164a94"/><rect x="0.9" y="12.9" width="74.2" height="33.4" rx="1.8" fill="#2468c4"/>
     <path d="M4 15.2h68" stroke="#fff" stroke-opacity="0.45" stroke-width="1.2" stroke-linecap="round"/><path d="M36.5 13v33" stroke="#164a94" stroke-width="0.8"/>
-    <rect x="41" y="19.6" width="30" height="20.8" rx="1" fill="#f3f4f5"/>${text(56, 30.4, "SG90", 8, "#1d4f9c", 'text-anchor="middle" font-weight="700"')}${text(56, 36.6, "SERVO", 4.2, "#5c6165", 'text-anchor="middle" letter-spacing="0.6"')}
+    <rect x="41" y="17.4" width="30" height="26.4" rx="1" fill="#f3f4f5"/>${text(56, 28, "SG90", 8, "#1d4f9c", 'text-anchor="middle" font-weight="700"')}${text(56, 38.6, "SERVO", 5, "#5c6165", 'text-anchor="middle" letter-spacing="0.6"')}
     <g class="servo-arm">${servoArm(90)}</g>
     <rect x="94.6" y="14" width="30.8" height="14.4" rx="1.2" fill="#1b1c1e"/>${slot(100)}${slot(110)}${slot(120)}
     ${text(100, 27, "\u2212", 4.4, "#ffffff", 'text-anchor="middle" font-weight="700"')}${text(110, 27, "+", 4.4, "#ffffff", 'text-anchor="middle" font-weight="700"')}${text(120, 27, "S", 3.8, "#ffffff", 'text-anchor="middle" font-weight="700"')}`;
@@ -1036,7 +1039,7 @@ export interface LiveState {
 /** The LCD's dot-matrix characters, drawn over a fresh screen. */
 function lcdScreen(sc: Screen): string {
   const bg = sc.light ? "#4d86ff" : "#22356e";
-  let s = `<rect x="50" y="34" width="242" height="72" rx="2" fill="${bg}"/>`;
+  let s = `<g class="readable"><rect x="50" y="34" width="242" height="72" rx="2" fill="${bg}"/>`;
   if (sc.light) s += `<rect x="50" y="34" width="242" height="72" rx="2" fill="#bcd6ff" opacity="0.18"/>`;
   if (sc.contrast > 0) {
     const cells = sc.cells ?? [];
@@ -1061,7 +1064,7 @@ function lcdScreen(sc: Screen): string {
       s += `<rect class="lcd-blink" x="${x0}" y="${y0}" width="11.4" height="19" fill="#f2f6ff" opacity="0.8"/>`;
     }
   }
-  return s + `<rect x="50" y="34" width="242" height="72" rx="2" fill="url(#g-shade-v)" opacity="0.35"/>`;
+  return s + `<rect x="50" y="34" width="242" height="72" rx="2" fill="url(#g-shade-v)" opacity="0.35"/></g>`;
 }
 
 /** The OLED's 128 x 64 pixels, as runs of lit pixels in one path. */
@@ -1090,7 +1093,7 @@ function oledScreen(sc: Screen): string {
   }
   if (!d) return "";
   // Rows overlap a little so no hairline gaps show between them.
-  return `<path d="${d}" fill="#eaf4ff" opacity="${(0.55 + (0.45 * sc.contrast) / 255).toFixed(2)}"/>`;
+  return `<g class="readable"><rect x="7" y="20" width="46" height="28" fill="none"/><path d="${d}" fill="#eaf4ff" opacity="${(0.55 + (0.45 * sc.contrast) / 255).toFixed(2)}"/></g>`;
 }
 
 /** Flashing sparks round a part that has just burnt out. */
@@ -1155,9 +1158,9 @@ export function drawLive(def: PartDef, props: Record<string, string>, st: LiveSt
       st.channels.slice(0, 7).forEach((l, i) => {
         if (l > 0) lit += `<path d="${SEGMENTS[i] ?? ""}" stroke="#ff3b2f" stroke-width="3.8" stroke-linecap="round" opacity="${(0.45 + 0.55 * l).toFixed(2)}"/>`;
       });
-      if (lit) s += `<g filter="url(#f-glow-sm)"><rect x="6" y="16" width="48" height="48" fill="none"/>${lit}</g>${lit}`;
-      const dp = st.channels[7] ?? 0;
-      if (dp > 0) s += `<circle cx="${SEG_DP.x}" cy="${SEG_DP.y}" r="2.3" fill="#ff3b2f" filter="url(#f-glow-sm)"/>`;
+      if (lit) lit = `<g filter="url(#f-glow-sm)">${SEG_BOX}${lit}</g>${lit}`;
+      if ((st.channels[7] ?? 0) > 0) lit += `<circle cx="${SEG_DP.x}" cy="${SEG_DP.y}" r="2.3" fill="#ff3b2f" filter="url(#f-glow-sm)"/>`;
+      if (lit) s += `<g class="readable">${SEG_BOX}${lit}</g>`;
       if (st.burnt) s += smoke(30, 10);
       break;
     }
@@ -1215,7 +1218,8 @@ export function drawLive(def: PartDef, props: Record<string, string>, st: LiveSt
     }
     case "servo": {
       const deg = (st.channels[0] ?? 0.5) * 180;
-      s += `<rect x="42" y="20.6" width="28" height="18.8" fill="#f3f4f5"/><text x="56" y="33" font-size="8.4" font-weight="700" text-anchor="middle" fill="#1d4f9c" ${FONT}>${Math.round(deg)}°</text>${servoArm(deg)}`;
+      // The angle stands below the arm, which only turns through the upper half.
+      s += `<rect x="42" y="33" width="28" height="10" fill="#f3f4f5"/><text x="56" y="42" class="servo-angle" font-size="8.8" font-weight="700" text-anchor="middle" fill="#1d4f9c" ${FONT}>${Math.round(deg)}°</text>${servoArm(deg)}`;
       break;
     }
     case "dht11":

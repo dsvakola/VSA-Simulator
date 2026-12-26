@@ -16,5 +16,6 @@ pub mod project;
 pub mod pyhelp;
 pub mod rp2040;
 pub mod run;
+pub mod servo;
 pub mod sim;
 pub mod storage;
