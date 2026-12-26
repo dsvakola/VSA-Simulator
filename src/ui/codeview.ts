@@ -7,10 +7,14 @@ import {
   autocompletion,
   closeBrackets,
   closeBracketsKeymap,
+  closeCompletion,
   completionKeymap,
   completionStatus,
+  currentCompletions,
   moveCompletionSelection,
+  selectedCompletion,
   selectedCompletionIndex,
+  setSelectedCompletion,
   snippet,
   type Completion,
   type CompletionContext,
@@ -251,10 +255,44 @@ const closingBrace = EditorView.inputHandler.of((view, from, to, text) => {
   return true;
 });
 
-/** Tab takes the suggestion; Enter stays a new line unless one was chosen
- *  with the arrow keys, so code can be typed without surprises. */
-const tabTakes = Prec.highest(
+/** The word (or the name of a library) before the cursor. */
+const typed = (s: EditorState): string => {
+  const line = s.doc.lineAt(s.selection.main.head);
+  const before = line.text.slice(0, s.selection.main.head - line.from);
+  return ((/^\s*#\s*include\b/.test(before) ? /[\w./]*$/ : /\w*$/).exec(before) ?? [""])[0];
+};
+
+/** The word is already there in full, and a line may end with it. */
+function isWhole(s: EditorState, c: Completion): boolean {
+  const word = typed(s);
+  if (c.label !== word) return false;
+  if (!c.apply || word === "else") return true;
+  return /^\s*(from|import)\b/.test(s.doc.lineAt(s.selection.main.head).text);
+}
+
+/** Highlights the first suggestion when it goes on with the word that is being
+ *  typed. Others, with the word somewhere in their middle, only stand in the list. */
+const highlightFirst = EditorView.updateListener.of((u) => {
+  if (completionStatus(u.state) !== "active" || selectedCompletionIndex(u.state) !== null) return;
+  const [first] = currentCompletions(u.state);
+  const word = typed(u.state).toLowerCase();
+  if (first && first.label.toLowerCase().startsWith(word)) u.view.dispatch({ effects: setSelectedCompletion(0) });
+});
+
+/** Enter and Tab take the highlighted suggestion. When the word is complete
+ *  already, Enter starts a new line as always. */
+const takeSuggestion = Prec.highest(
   keymap.of([
+    {
+      key: "Enter",
+      run: (v) => {
+        if (completionStatus(v.state) !== "active") return false;
+        const chosen = selectedCompletion(v.state);
+        if (chosen && !isWhole(v.state, chosen)) return acceptCompletion(v);
+        closeCompletion(v);
+        return false;
+      },
+    },
     {
       key: "Tab",
       run: (v) => {
@@ -425,7 +463,8 @@ export class CodeView {
       highlightSelectionMatches({ wholeWords: true, minSelectionLength: 2 }),
       search({ top: true }),
       placeholder("Type your program here, or paste it."),
-      tabTakes,
+      takeSuggestion,
+      highlightFirst,
       keymap.of([
         ...closeBracketsKeymap,
         ...completionKeymap,
@@ -460,14 +499,15 @@ export class CodeView {
       window.clearTimeout(this.noteTimer);
       this.noteTimer = window.setTimeout(() => this.showNote(), 400);
     }
-    if (u.selectionSet || u.docChanged || (u.focusChanged && performance.now() > this.quietUntil)) this.cursorStatus(u.view);
+    const listChanged = completionStatus(u.startState) !== completionStatus(u.state);
+    if (u.selectionSet || u.docChanged || listChanged || (u.focusChanged && performance.now() > this.quietUntil)) this.cursorStatus(u.view);
   }
 
   private cursorStatus(v: EditorView): void {
     const b = this.board;
     if (!v.hasFocus || !b) return;
     if (completionStatus(v.state) === "active") {
-      this.hooks.setStatus("Tab or a click takes the suggestion. Keep typing to go on without it.");
+      this.hooks.setStatus("Enter takes the highlighted word, the arrow keys choose another one. Keep typing to go on without it.");
       return;
     }
     const sel = v.state.selection.main;
