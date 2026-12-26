@@ -589,12 +589,12 @@ pub fn catalogue() -> Vec<PartDef> {
         row(&["VCC", "DATA", "NC", "GND"], 5.0, 60.0, P),
     ));
     parts.push(simple(
-        "ir-sensor",
+        "ir-obstacle",
         "IR obstacle sensor",
         Category::Sensors,
         60.0,
-        30.0,
-        row(&["VCC", "GND", "OUT"], 20.0, 30.0, P),
+        140.0,
+        row(&["OUT", "GND", "VCC"], 20.0, 140.0, P),
     ));
     parts.push(simple(
         "pir",

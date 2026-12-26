@@ -748,7 +748,7 @@ pub fn simulate(project: &Project, input: &SimInput) -> SimResult {
                     input: inp,
                 }
             }
-            "ir-sensor" => {
+            "ir-obstacle" => {
                 let (vcc, gnd, out) = (n("VCC"), n("GND"), n("OUT"));
                 // The module draws about 20 mA; its comparator output has a
                 // 10 kΩ pull-up and pulls OUT low when an object is in range.
@@ -1821,7 +1821,7 @@ mod tests {
             let p = project(
                 vec![
                     part("uno1", "arduino-uno", &[]),
-                    part("ir1", "ir-sensor", &[("distance", d)]),
+                    part("ir1", "ir-obstacle", &[("distance", d)]),
                 ],
                 vec![
                     wire(("uno1", "5V"), ("ir1", "VCC")),

@@ -308,7 +308,7 @@ export class Inspector {
         );
       case "pir":
         return row("Movement", select("motion", [["0", "Nothing moves (OUT is LOW)"], ["1", "Someone moves (OUT is HIGH)"]], v("motion", "0")));
-      case "ir-sensor":
+      case "ir-obstacle":
         return (
           row("Object", slider("distance", v("distance", "20"), "1 cm", "30 cm", 1, 30)) +
           row("Range", select("range", ["3", "5", "10", "15", "20"].map((x) => [x, `${x} cm (the blue trimmer)`]), v("range", "10"))) +

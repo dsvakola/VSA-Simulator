@@ -192,10 +192,38 @@ pub fn transform(part: &PlacedPart, def: &PartDef, x: f32, y: f32) -> (f32, f32)
     (part.x + cx + r(rx), part.y + cy + r(ry))
 }
 
-/// Brings a project saved by an older version up to date.
+/// The IR obstacle sensor of the versions before 1.1.0: it lay on its side in
+/// a box of this size, with VCC, GND and OUT along the bottom.
+const LYING_IR_SENSOR: (&str, f32, f32) = ("ir-sensor", 60.0, 30.0);
+
+/// Stands an old IR obstacle sensor up. The pins of the upright one are the
+/// other way round, so it is mirrored: every pin stays where it was.
+fn stand_up(p: &mut PlacedPart) {
+    let (kind, w, h) = LYING_IR_SENSOR;
+    if p.kind != kind {
+        return;
+    }
+    let Some(def) = catalogue::find("ir-obstacle") else {
+        return;
+    };
+    // From the middle of the old box to the middle of the new one.
+    let up = (h - def.height) / 2.0 * if p.flip_v { -1.0 } else { 1.0 };
+    let (s, c) = (p.rotation as f64).to_radians().sin_cos();
+    let r = |v: f64| ((v * 1000.0).round() / 1000.0) as f32;
+    let (cx, cy) = (
+        p.x + w / 2.0 + r(-(up as f64) * s),
+        p.y + h / 2.0 + r(up as f64 * c),
+    );
+    p.x = cx - def.width / 2.0;
+    p.y = cy - def.height / 2.0;
+    p.flip_h = !p.flip_h;
+    p.kind = def.kind.to_string();
+}
+
 /// Development boards whose header pins moved in format 3.
 const DEV_BOARDS: [&str; 4] = ["dev-8051", "dev-atmega8", "dev-atmega16", "dev-atmega128"];
 
+/// Brings a project saved by an older version up to date.
 pub fn upgrade(mut project: Project) -> Project {
     if project.format < 2 {
         // Format 1 stored the corner of the turned box and allowed only quarter
@@ -203,16 +231,23 @@ pub fn upgrade(mut project: Project) -> Project {
         // the centre, so move each part to keep it in the same place.
         let defs = catalogue::catalogue();
         for p in &mut project.parts {
-            if let Some(def) = defs.iter().find(|d| d.kind == p.kind) {
+            let size = if p.kind == LYING_IR_SENSOR.0 {
+                Some((LYING_IR_SENSOR.1, LYING_IR_SENSOR.2))
+            } else {
+                defs.iter()
+                    .find(|d| d.kind == p.kind)
+                    .map(|d| (d.width, d.height))
+            };
+            if let Some((w, h)) = size {
                 let quarter = (p.rotation as i32).rem_euclid(360);
                 let (rw, rh) = if quarter == 90 || quarter == 270 {
-                    (def.height, def.width)
+                    (h, w)
                 } else {
-                    (def.width, def.height)
+                    (w, h)
                 };
                 let (cx, cy) = (p.x + rw / 2.0, p.y + rh / 2.0);
-                p.x = cx - def.width / 2.0;
-                p.y = cy - def.height / 2.0;
+                p.x = cx - w / 2.0;
+                p.y = cy - h / 2.0;
             }
         }
         project.format = 2;
@@ -228,6 +263,7 @@ pub fn upgrade(mut project: Project) -> Project {
         }
         project.format = FILE_FORMAT_VERSION;
     }
+    project.parts.iter_mut().for_each(stand_up);
     project.breadboards = breadboards(&project);
     project.breadboard = BreadboardKind::None;
     crate::examples::attach_code(&mut project);
@@ -434,6 +470,41 @@ mod tests {
             flip_v: false,
             props: BTreeMap::new(),
             legs: BTreeMap::new(),
+        }
+    }
+
+    /// An IR sensor of an older version stands up, and each of its pins stays
+    /// where it was, however it was turned or mirrored.
+    #[test]
+    fn old_ir_sensor_stands_up_and_keeps_its_pins() {
+        let old = catalogue::PartDef {
+            width: LYING_IR_SENSOR.1,
+            height: LYING_IR_SENSOR.2,
+            ..catalogue::find("ir-obstacle").expect("kind")
+        };
+        for rotation in [0.0, 90.0, 180.0, -90.0, 30.0] {
+            for (flip_h, flip_v) in [(false, false), (true, false), (false, true), (true, true)] {
+                let mut p = part("ir1", LYING_IR_SENSOR.0, 74.0, 94.0);
+                p.rotation = rotation;
+                p.flip_h = flip_h;
+                p.flip_v = flip_v;
+                let was = [("VCC", 20.0), ("GND", 30.0), ("OUT", 40.0)]
+                    .map(|(name, x)| (name, transform(&p, &old, x, 30.0)));
+                let project = upgrade(Project {
+                    parts: vec![p],
+                    ..Project::default()
+                });
+                let p = &project.parts[0];
+                assert_eq!(p.kind, "ir-obstacle");
+                let def = catalogue::find("ir-obstacle").expect("kind");
+                for (name, (x, y)) in was {
+                    let (nx, ny) = pin_position(p, &def, name).expect("pin");
+                    assert!(
+                        (nx - x).abs() < 0.01 && (ny - y).abs() < 0.01,
+                        "{name} at {rotation} {flip_h} {flip_v}: {nx},{ny} instead of {x},{y}"
+                    );
+                }
+            }
         }
     }
 

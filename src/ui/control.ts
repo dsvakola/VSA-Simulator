@@ -102,7 +102,7 @@ export const CONTROLS: Record<string, ControlDef> = {
     value: (v) => (v ? "someone is moving" : "nothing moving"),
     note: (v) => (v ? "OUT is HIGH" : "OUT is LOW"),
   },
-  "ir-sensor": {
+  "ir-obstacle": {
     prop: "distance",
     title: "Object in front",
     min: 1,

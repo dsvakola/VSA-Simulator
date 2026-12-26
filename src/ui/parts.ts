@@ -321,16 +321,42 @@ function pir(): string {
     ${["VCC", "OUT", "GND"].map((n, i) => text(20 + i * 10, 44.6, n, 3.2, "#ffffff", 'text-anchor="middle"')).join("")}${text(5.6, 44.6, "PIR", 3.6, "#cfe9d8", 'font-weight="700"')}`;
 }
 
-/** IR obstacle sensor module: emitter and receiver on the left, trimmer, lights, 3-pin header. */
+/** Where the two small lights of the IR sensor are: power, and object seen. */
+const IR_LIGHTS = { power: 11.5, object: 48.5, y: 104.4 };
+
+/** IR obstacle sensor module, standing on its pins: the clear LED sends the
+ *  infrared light, the dark one receives what an object sends back. */
 function irSensor(): string {
-  const led3 = (y: number, c: string, line: string): string =>
-    `<path d="M1 ${y - 3.2}h-11.4a3.2 3.2 0 0 0 0 6.4H1z" fill="${c}" stroke="${line}" stroke-width="0.7"/><rect x="-0.4" y="${y - 4}" width="2.4" height="8" fill="${line}"/>`;
-  return `${leg(20, 23, 30)}${leg(30, 23, 30)}${leg(40, 23, 30)}<rect x="0" y="1" width="60" height="23" rx="1.4" fill="#1f5fae"/>
-    ${led3(7.4, "#e3ecf5", "#9fb0c0")}${led3(17.2, "#26282a", "#111213")}
-    <rect x="24" y="4" width="11" height="11" rx="1" fill="#3f7fe0" stroke="#dbe4f2" stroke-width="0.6"/><circle cx="29.5" cy="9.5" r="3.5" fill="#eceef0"/><path d="M27.2 9.5h4.6M29.5 7.2v4.6" stroke="#777c81" stroke-width="1"/>
-    <rect x="7" y="5" width="12" height="9" rx="0.6" fill="#26282a"/><rect x="44" y="5" width="5" height="3.2" rx="0.6" fill="#ece7d6"/><rect x="44" y="12" width="5" height="3.2" rx="0.6" fill="#ece7d6"/>
-    ${text(50.4, 7.9, "PWR", 3.1, "#ffffff")}${text(50.4, 14.9, "OBS", 3.1, "#ffffff")}
-    ${text(20, 21.6, "VCC", 3.2, "#ffffff", 'text-anchor="middle"')}${text(30, 21.6, "GND", 3.2, "#ffffff", 'text-anchor="middle"')}${text(40, 21.6, "OUT", 3.2, "#ffffff", 'text-anchor="middle"')}`;
+  const thinLeg = (x: number): string => `<rect x="${x - 1}" y="26" width="2" height="15" fill="${METAL}"/>`;
+  const pads = (x: number): string =>
+    `<rect x="${x - 10}" y="36" width="20" height="9.4" fill="none" stroke="#fff" stroke-width="0.8"/><path d="M${x} 36v9.4" stroke="#fff" stroke-width="0.8"/>${[x - 5, x + 5].map((q) => `<circle cx="${q}" cy="40.7" r="3.2" fill="#b9a46a"/><circle cx="${q}" cy="40.7" r="1.7" fill="#f2f2ee"/>`).join("")}`;
+  // The small parts that are soldered flat on the board, standing or lying.
+  const flat = (x: number, y: number, body: string, lying = false): string => {
+    const r = (dx: number, dy: number, w: number, h: number, fill: string): string =>
+      lying ? `<rect x="${x + dy}" y="${y + dx}" width="${h}" height="${w}" fill="${fill}"/>` : `<rect x="${x + dx}" y="${y + dy}" width="${w}" height="${h}" fill="${fill}"/>`;
+    return `<rect x="${x - (lying ? 7.4 : 4.2)}" y="${y - (lying ? 4.2 : 7.4)}" width="${lying ? 14.8 : 8.4}" height="${lying ? 8.4 : 14.8}" rx="${body === "#c08a5b" ? 3.4 : 0.4}" fill="none" stroke="#fff" stroke-width="0.7"/>${r(-2.6, -5.4, 5.2, 10.8, "#c9cdd0")}${r(-2.6, -3, 5.2, 6, body)}`;
+  };
+  const light = (x: number): string =>
+    `<rect x="${x - 4.4}" y="${IR_LIGHTS.y - 8}" width="8.8" height="16" rx="4.2" fill="none" stroke="#fff" stroke-width="0.8"/><rect x="${x - 2.4}" y="${IR_LIGHTS.y - 5}" width="4.8" height="10" fill="#dfe2e0"/><rect x="${x - 2.4}" y="${IR_LIGHTS.y - 2.4}" width="4.8" height="4.8" fill="#efd9a0"/>`;
+  const name = (x: number, n: string): string => text(x, 122.4, n, 4.2, "#ffffff", 'text-anchor="middle" font-weight="700"');
+  const small = (x: number, n: string): string => text(x, 116.6, n, 3.1, "#dbe6f5", 'text-anchor="middle"');
+  let s = [12, 22, 38, 48].map(thinLeg).join("") + [20, 30, 40].map((x) => leg(x, 126, 140)).join("");
+  // The board with its real hole: what is behind it shows through.
+  s += `<path fill-rule="evenodd" d="M3 33h54v96H3zM30 98.8a5.6 5.6 0 1 0 .01 0z" fill="#14478a"/><path d="M3 33h54v1.2H3z" fill="#fff" opacity="0.25"/><circle cx="30" cy="104.4" r="6.2" fill="none" stroke="#0c3266" stroke-width="1.2"/>`;
+  s += pads(17) + pads(43);
+  s += flat(9.4, 56, "#1d1f21") + flat(19, 56, "#1d1f21") + flat(28.6, 56, "#1d1f21") + flat(39.4, 56, "#c08a5b") + flat(49.8, 56, "#c08a5b");
+  // The comparator chip, and the blue trimmer that sets the range.
+  s += [9, 13, 17, 21].map((x) => `<rect x="${x - 1}" y="66.6" width="2" height="19" fill="#aeb3b7"/>`).join("");
+  s += `<rect x="6.4" y="69.8" width="17.2" height="12.6" rx="0.8" fill="#232527"/><rect x="6.4" y="69.8" width="17.2" height="2" rx="0.8" fill="#47494c"/><circle cx="9.2" cy="79.8" r="1" fill="#6c7074"/>`;
+  s += `<rect x="29.4" y="65.4" width="24.4" height="21.4" rx="0.8" fill="#2f62d9"/><rect x="29.4" y="65.4" width="24.4" height="2" rx="0.8" fill="#6f95ee"/>
+    <path d="M41.6 76.6m-7.6 4.4a8.8 8.8 0 1 1 15.2 0" fill="none" stroke="#173a92" stroke-width="1.4" stroke-dasharray="1.2 1.9"/><circle cx="41.6" cy="76.6" r="5.8" fill="#d9dde0" stroke="#173a92" stroke-width="0.8"/><path d="M38 76.6h7.2M41.6 73v7.2" stroke="#4b5157" stroke-width="1.9"/>`;
+  s += flat(14.6, 91.4, "#1d1f21", true) + flat(45.4, 91.4, "#1d1f21", true);
+  s += light(IR_LIGHTS.power) + light(IR_LIGHTS.object) + small(IR_LIGHTS.power, "PWR") + small(IR_LIGHTS.object, "OBS");
+  s += vlabel(40, 104.6, "FC-51", 4, "#dbe6f5", "middle");
+  s += `<rect x="14.6" y="124.4" width="30.8" height="5.4" rx="0.6" fill="#1b1d1f"/>${name(19, "OUT")}${name(30, "GND")}${name(41, "VCC")}`;
+  // The two LEDs lean over the edge of the board.
+  s += `<g transform="translate(17 1) scale(0.94) translate(-17 0)">${ledBody(17, "#dfe6ec", 0.7)}</g><g transform="translate(43 1) scale(0.94) translate(-43 0)">${ledBody(43, "#24272b", 0.86)}</g>`;
+  return s;
 }
 
 /** Buzzer seen from above: + leg on top, - leg below (0.3 inch apart). */
@@ -904,7 +930,7 @@ function drawBody(def: PartDef, props: Record<string, string>): string {
       return dht11();
     case "pir":
       return pir();
-    case "ir-sensor":
+    case "ir-obstacle":
       return irSensor();
     case "buzzer":
       return buzzer();
@@ -1162,10 +1188,12 @@ export function drawLive(def: PartDef, props: Record<string, string>, st: LiveSt
     case "pir":
       if (props.motion === "1") s += `<circle cx="30" cy="22" r="4" fill="#ff3b2f" opacity="0.8" filter="url(#f-glow-sm)"/>`;
       break;
-    case "ir-sensor":
-      if (st.level > 0) s += `<rect x="44" y="5" width="5" height="3.2" rx="0.6" fill="#ff3b2f" filter="url(#f-glow-sm)"/>`;
-      if (st.on) s += `<rect x="44" y="12" width="5" height="3.2" rx="0.6" fill="#3cff6a" filter="url(#f-glow-sm)"/>`;
+    case "ir-obstacle": {
+      const light = (x: number, c: string): string => `<rect x="${x - 2.4}" y="${IR_LIGHTS.y - 2.4}" width="4.8" height="4.8" fill="${c}" filter="url(#f-glow-sm)"/>`;
+      if (st.level > 0) s += light(IR_LIGHTS.power, "#ff3b2f");
+      if (st.on) s += light(IR_LIGHTS.object, "#3cff6a");
       break;
+    }
     case "relay":
       if (st.level > 0) s += `<rect x="47" y="53" width="6" height="3.6" rx="0.7" fill="${st.on ? "#ff3b2f" : "#3cff6a"}" filter="url(#f-glow-sm)"/>`;
       if (st.on) s += `<rect x="19" y="36.4" width="22" height="7.6" rx="3.8" fill="#ffffff"/><text x="30" y="42" font-size="5.4" font-weight="700" text-anchor="middle" fill="#c4261b" ${FONT}>ON</text>`;

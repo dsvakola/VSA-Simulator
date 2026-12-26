@@ -50,7 +50,7 @@ const ADJUSTABLE: Record<string, string> = {
   "hc-sr04": "ultrasonic sensor",
   dht11: "DHT11",
   pir: "PIR sensor",
-  "ir-sensor": "IR sensor",
+  "ir-obstacle": "IR sensor",
 };
 /** Code that prints something: the Serial Monitor opens when it starts. */
 const PRINTS = /\bSerial\d?\s*\.\s*(print|write)|\b(print|printf|puts|putchar)\s*\(|\bSBUF\b|\bUDR\d?\b/;

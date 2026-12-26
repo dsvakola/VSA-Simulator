@@ -17,9 +17,9 @@
   },
   {
    "id": "s1",
-   "kind": "ir-sensor",
+   "kind": "ir-obstacle",
    "x": 74.0,
-   "y": 94.0,
+   "y": -16.0,
    "rotation": 0,
    "flipH": false,
    "flipV": false,
@@ -103,11 +103,11 @@
    "id": "w3",
    "from": {
     "type": "hole",
-    "hole": "j8"
+    "hole": "j10"
    },
    "to": {
     "type": "hole",
-    "hole": "bp6"
+    "hole": "bp8"
    },
    "color": "#d62f2f",
    "points": [],
@@ -136,7 +136,7 @@
    },
    "to": {
     "type": "hole",
-    "hole": "j10"
+    "hole": "j8"
    },
    "color": "#2f9e44",
    "points": [
@@ -153,7 +153,7 @@
      "y": 258.0
     },
     {
-     "x": 114.0,
+     "x": 94.0,
      "y": 258.0
     }
    ],

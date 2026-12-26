@@ -53,7 +53,7 @@ export const PART_INFO: Record<string, Info> = {
   "oled-ssd1306": { about: "A small screen of 128 x 64 dots with 4 wires: VCC, GND, SDA and SCL. Its address is 0x3C.", words: "screen graphics display" },
   "hc-sr04": { about: "Measures the distance to an object with sound: VCC to 5V, GND, and TRIG and ECHO to two digital pins. While simulating, click it to move the object.", words: "sonar distance ultrasonic sensor" },
   dht11: { about: "Measures temperature and humidity. VCC, GND, and DATA to a digital pin. While simulating, click it to change the weather.", words: "temperature humidity sensor weather" },
-  "ir-sensor": { about: "Its OUT pin goes LOW when an object is near. VCC, GND, and OUT to a digital pin. While simulating, click it to move the object.", words: "infrared obstacle line proximity sensor" },
+  "ir-obstacle": { about: "Its OUT pin goes LOW when an object is near. VCC, GND, and OUT to a digital pin. While simulating, click it to move the object.", words: "infrared obstacle line proximity sensor" },
   pir: { about: "Its OUT pin goes HIGH when someone moves in front of it. VCC to 5V, GND, and OUT to a digital pin. While simulating, click it to make a movement.", words: "motion movement alarm sensor" },
   buzzer: { about: "Beeps by itself while it has voltage. + goes to a digital pin and − to GND.", words: "speaker sound beep piezo alarm" },
   servo: { about: "Turns to an angle from 0° to 180°. V+ to 5V, GND, and SIG to a PWM pin such as 9.", words: "motor sg90 angle" },

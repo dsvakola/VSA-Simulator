@@ -33,7 +33,7 @@ export function partTitle(def: PartDef, props: Record<string, string>): string {
       return "DPDT toggle switch (two-pole changeover)";
     case "buzzer":
       return "Active buzzer";
-    case "ir-sensor":
+    case "ir-obstacle":
       return "IR obstacle sensor (OUT goes LOW when an object is near)";
     case "seven-segment":
       return "7-segment display FND500 (common cathode: COM to GND)";
@@ -114,7 +114,7 @@ const BY_KIND: Record<string, Record<string, string>> = {
   "hc-sr04": { VCC: "Power +5 V", TRIG: "Trigger input", ECHO: "Echo output", GND: "Ground" },
   dht11: { VCC: "Power", DATA: "Data", NC: "Not connected", GND: "Ground" },
   pir: { VCC: "Power", OUT: "Output (high on motion)", GND: "Ground" },
-  "ir-sensor": { VCC: "Power (3.3–5 V)", GND: "Ground", OUT: "Output: LOW when an object is detected" },
+  "ir-obstacle": { VCC: "Power (3.3–5 V)", GND: "Ground", OUT: "Output: LOW when an object is detected" },
   "capacitor-ceramic": TWO_ENDS,
   crystal: TWO_ENDS,
   "crystal-caps": { X1: "Crystal leg: to XTAL1", X2: "Crystal leg: to XTAL2", GND: "Ground (both 22 pF capacitors)" },
