@@ -1,6 +1,8 @@
 //! Builds the code written in the Code tab into the program a board runs.
-//! The compilers are inside the app (one compressed archive); the first build
-//! unpacks them into the app's local data folder. Nothing is downloaded.
+//! The compilers are inside the app (compressed archives); the first start
+//! unpacks them into the app's local data folder. In the Microsoft Store package
+//! (feature "store") they are plain files beside the program instead, which
+//! Windows signs and checks with the app. Nothing is downloaded.
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -10,30 +12,35 @@ use std::time::Duration;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
 use vra_build::avr::{self, Family, Lang, Options, Stage, Target};
+#[cfg(not(feature = "store"))]
+use vra_build::bundle;
 use vra_build::mcs51::{self, Chip51, Lang51, Options51};
-use vra_build::{bundle, BuildError, Severity};
+use vra_build::{BuildError, Severity};
 use vra_core::project::Project;
 use vra_core::run::{dev_chip, Machine};
 
 use crate::error::{AppError, AppResult};
 
-#[cfg(windows)]
-const AVR_ARCHIVE: &[u8] = include_bytes!("../compilers/avr-windows.tar.xz");
-#[cfg(not(windows))]
-const AVR_ARCHIVE: &[u8] = include_bytes!("../compilers/avr-linux.tar.xz");
-
-#[cfg(windows)]
-const ESP32_ARCHIVE: &[u8] = include_bytes!("../compilers/esp32-windows.tar.zst");
-#[cfg(not(windows))]
-const ESP32_ARCHIVE: &[u8] = include_bytes!("../compilers/esp32-linux.tar.zst");
-#[cfg(windows)]
-const ESP8266_ARCHIVE: &[u8] = include_bytes!("../compilers/esp8266-windows.tar.zst");
-#[cfg(not(windows))]
-const ESP8266_ARCHIVE: &[u8] = include_bytes!("../compilers/esp8266-linux.tar.zst");
-#[cfg(windows)]
-const MCS51_ARCHIVE: &[u8] = include_bytes!("../compilers/mcs51-windows.tar.zst");
-#[cfg(not(windows))]
-const MCS51_ARCHIVE: &[u8] = include_bytes!("../compilers/mcs51-linux.tar.zst");
+/// The compilers as compressed archives, for this computer's system.
+#[cfg(not(feature = "store"))]
+mod archives {
+    #[cfg(windows)]
+    pub const AVR: &[u8] = include_bytes!("../compilers/avr-windows.tar.xz");
+    #[cfg(not(windows))]
+    pub const AVR: &[u8] = include_bytes!("../compilers/avr-linux.tar.xz");
+    #[cfg(windows)]
+    pub const ESP32: &[u8] = include_bytes!("../compilers/esp32-windows.tar.zst");
+    #[cfg(not(windows))]
+    pub const ESP32: &[u8] = include_bytes!("../compilers/esp32-linux.tar.zst");
+    #[cfg(windows)]
+    pub const ESP8266: &[u8] = include_bytes!("../compilers/esp8266-windows.tar.zst");
+    #[cfg(not(windows))]
+    pub const ESP8266: &[u8] = include_bytes!("../compilers/esp8266-linux.tar.zst");
+    #[cfg(windows)]
+    pub const MCS51: &[u8] = include_bytes!("../compilers/mcs51-windows.tar.zst");
+    #[cfg(not(windows))]
+    pub const MCS51: &[u8] = include_bytes!("../compilers/mcs51-linux.tar.zst");
+}
 
 /// The compilers in the app.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,11 +65,17 @@ impl From<Family> for Kit {
 /// One compiler inside the app.
 struct Pack {
     kit: Kit,
+    /// Its folder in the Store package.
+    #[cfg(feature = "store")]
+    folder: &'static str,
+    #[cfg(not(feature = "store"))]
     archive: &'static [u8],
     /// Start of its folder's name; the archive's size ends it, so a new archive
     /// gets a new folder.
+    #[cfg(not(feature = "store"))]
     prefix: &'static str,
     /// Start of the names of its folders in the build cache.
+    #[cfg(not(feature = "store"))]
     cache: &'static str,
     /// A board it builds for, used for the start-up build.
     board: &'static str,
@@ -71,29 +84,49 @@ struct Pack {
 const PACKS: [Pack; 4] = [
     Pack {
         kit: Kit::Avr,
-        archive: AVR_ARCHIVE,
+        #[cfg(feature = "store")]
+        folder: "avr",
+        #[cfg(not(feature = "store"))]
+        archive: archives::AVR,
+        #[cfg(not(feature = "store"))]
         prefix: "avr-gcc-14.1.0-",
+        #[cfg(not(feature = "store"))]
         cache: "atmega",
         board: "arduino-uno",
     },
     Pack {
         kit: Kit::Esp32,
-        archive: ESP32_ARCHIVE,
+        #[cfg(feature = "store")]
+        folder: "esp32",
+        #[cfg(not(feature = "store"))]
+        archive: archives::ESP32,
+        #[cfg(not(feature = "store"))]
         prefix: "esp32-3.3.9-",
+        #[cfg(not(feature = "store"))]
         cache: "esp32-",
         board: "esp32-devkit",
     },
     Pack {
         kit: Kit::Esp8266,
-        archive: ESP8266_ARCHIVE,
+        #[cfg(feature = "store")]
+        folder: "esp8266",
+        #[cfg(not(feature = "store"))]
+        archive: archives::ESP8266,
+        #[cfg(not(feature = "store"))]
         prefix: "esp8266-3.1.2-",
+        #[cfg(not(feature = "store"))]
         cache: "esp8266-",
         board: "esp8266-nodemcu",
     },
     Pack {
         kit: Kit::Mcs51,
-        archive: MCS51_ARCHIVE,
+        #[cfg(feature = "store")]
+        folder: "mcs51",
+        #[cfg(not(feature = "store"))]
+        archive: archives::MCS51,
+        #[cfg(not(feature = "store"))]
         prefix: "sdcc-4.6.0-",
+        #[cfg(not(feature = "store"))]
         cache: "mcs51",
         board: "",
     },
@@ -103,6 +136,7 @@ fn pack(kit: Kit) -> &'static Pack {
     PACKS.iter().find(|p| p.kit == kit).unwrap_or(&PACKS[0])
 }
 
+#[cfg(not(feature = "store"))]
 impl Pack {
     fn folder(&self) -> String {
         format!("{}{}", self.prefix, self.archive.len())
@@ -165,7 +199,36 @@ pub fn warm_up(app: &AppHandle) {
     }
 }
 
+/// The compiler's folder in the Store package.
+#[cfg(feature = "store")]
+fn prepare(
+    app: &AppHandle,
+    kit: Kit,
+    _cancel: &AtomicBool,
+    progress: &mut dyn FnMut(f32),
+) -> AppResult<PathBuf> {
+    let dir = std::env::current_exe()
+        .ok()
+        .and_then(|exe| vra_build::store::find(exe.parent()?, pack(kit).folder))
+        .ok_or_else(|| {
+            AppError::Build(
+                "The compiler is missing from the app. Please install the app again from the Microsoft Store.".into(),
+            )
+        })?;
+    let cache = root(app)?.join("cache");
+    let version = app.package_info().version.to_string();
+    vra_build::store::renew_cache(&cache, &version).map_err(|e| {
+        AppError::Build(format!(
+            "The build folder {} cannot be used: {e}",
+            cache.display()
+        ))
+    })?;
+    progress(1.0);
+    Ok(dir)
+}
+
 /// Unpacks the compiler if needed and returns its folder.
+#[cfg(not(feature = "store"))]
 fn prepare(
     app: &AppHandle,
     kit: Kit,
@@ -291,11 +354,41 @@ fn radio_note(family: Family, code: &str, mut m: Vec<CodeMessage>) -> Vec<CodeMe
     m
 }
 
+/// The folder of the build cache and, unless they are in the Store package, of the
+/// unpacked compilers.
 fn root(app: &AppHandle) -> AppResult<PathBuf> {
-    app.path()
-        .app_local_data_dir()
+    local_data(app)
         .map(|d| d.join("compilers"))
         .map_err(|e| AppError::Build(format!("The app's data folder was not found: {e}")))
+}
+
+#[cfg(not(all(windows, feature = "store")))]
+fn local_data(app: &AppHandle) -> tauri::Result<PathBuf> {
+    app.path().app_local_data_dir()
+}
+
+/// Windows keeps the data of a Store app in a private folder, which the app sees at
+/// the usual place. The compilers are programs of their own and may not see it
+/// there, so they get the folder's real path.
+#[cfg(all(windows, feature = "store"))]
+fn local_data(app: &AppHandle) -> windows::core::Result<PathBuf> {
+    use std::os::windows::ffi::OsStringExt;
+    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::UI::Shell::{
+        FOLDERID_LocalAppData, SHGetKnownFolderPath, KF_FLAG_RETURN_FILTER_REDIRECTION_TARGET,
+    };
+    // SAFETY: Windows returns a text that ends with 0 and is ours to free.
+    let local = unsafe {
+        let text = SHGetKnownFolderPath(
+            &FOLDERID_LocalAppData,
+            KF_FLAG_RETURN_FILTER_REDIRECTION_TARGET,
+            None,
+        )?;
+        let path = std::ffi::OsString::from_wide(text.as_wide());
+        CoTaskMemFree(Some(text.as_ptr().cast()));
+        path
+    };
+    Ok(PathBuf::from(local).join(&app.config().identifier))
 }
 
 /// Builds a board's code. Runs on a background thread; progress goes to `on_event`.
@@ -570,6 +663,7 @@ fn compile_blocking(
 
 /// Removes a compiler unpacked by an older version of the app, and what was
 /// built with it.
+#[cfg(not(feature = "store"))]
 fn remove_old(root: &std::path::Path, p: &Pack, keep: &str) {
     let clear = |dir: &std::path::Path, f: &dyn Fn(&str) -> bool| {
         if let Ok(rd) = std::fs::read_dir(dir) {

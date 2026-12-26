@@ -14,6 +14,7 @@ pub mod espimage;
 pub mod mcs51;
 mod plain;
 pub mod sketch;
+pub mod store;
 
 pub use avr::{build, Build, BuildError, Options, Stage, Target};
 pub use diag::{Diagnostic, Severity};

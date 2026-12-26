@@ -26,6 +26,11 @@ Third-party components keep their own licences:
   from micropython-lib (MIT), lcd_api.py, machine_i2c_lcd.py,
   esp8266_i2c_lcd.py and i2c_lcd.py from python_lcd (MIT), and
   pico_i2c_lcd.py (MIT)
+- The compilers for the programs written in the Code tab, each with its
+  libraries: GCC 14.1 for AVR with AVR-LibC and the Arduino, MiniCore,
+  MightyCore and MegaCore cores; GCC 14.2 with the Arduino core for the
+  ESP32; GCC 10.3 with the Arduino core for the ESP8266; SDCC 4.6 for the
+  8051 (GPL, LGPL, Apache-2.0, BSD and other free licences)
 - LCD character shapes from the Adafruit GFX Library "classic" font
   (BSD License)
 - Microsoft Edge WebView2 runtime (Microsoft licence, part of Windows or
