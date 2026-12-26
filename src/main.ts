@@ -1,1458 +1,251 @@
 import "./styles.css";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import {
-  clearRecent,
-  errorText,
-  exampleCatalog,
-  exampleOpen,
-  exportImage,
-  getAppInfo,
-  getPrefs,
-  getBreadboardLayout,
-  getCatalogue,
-  esp8266FirmwareStatus,
-  hasProgram,
-  needsEsp8266Firmware,
-  openProject,
-  openRecent,
-  recentFiles,
-  runInput,
-  runPause,
-  runSerial,
-  runStart,
-  runStop,
-  runUpdate,
-  saveProject,
-  setPrefs,
-  simulate,
-  startupProject,
-  PROGRAM_BOARDS,
-  type BreadboardKind,
-  type BreadboardLayout,
-  type ExampleBoard,
-  type PartDef,
-  type PlacedPart,
-  type Prefs,
-  type RecentFile,
-  type RunOutput,
-  type SimResult,
-  boardClock,
-  compileCancel,
-  compileCode,
-  type CompileResult,
-  ESP_BOARDS,
-} from "./api";
-import { ControlPopup } from "./ui/control";
-import { Editor, newProject } from "./editor";
-import { showAbout } from "./ui/about";
-import { showHelp } from "./ui/help";
+import { errorText, getAppInfo, getBreadboardLayout, getCatalogue, type BreadboardKind, type BreadboardLayout, type PartDef } from "./api";
+import { Actions } from "./actions";
+import type { App } from "./app";
+import { effectiveCode, langOf, runsCode } from "./code";
+import { Editor, joints } from "./editor";
+import { Files } from "./files";
+import { BREADBOARDS, Preferences } from "./prefs";
+import { Simulation } from "./simulation";
 import { CodeView } from "./ui/codeview";
-import { LANG_NAMES, canBuild, codeHash, effectiveCode, langOf, prepareCode, runsCode } from "./code";
-import { ensureEsp8266Firmware, showFirmware } from "./ui/firmware";
-import { ask, askForm, askNumber } from "./ui/confirm";
+import { ControlPopup } from "./ui/control";
 import { installDefs } from "./ui/defs";
-import { icons } from "./ui/icons";
+import { showHelp } from "./ui/help";
 import { Inspector } from "./ui/inspector";
-import { buildMenuBar, menuOpen, showContextMenu, type MenuItem } from "./ui/menu";
-import { buildPalette } from "./ui/palette";
-import { rasterise } from "./ui/picture";
-import { buzz } from "./ui/sound";
+import { Layout } from "./ui/layout";
+import { buildMenus } from "./ui/menus";
+import { PartsBin, type BinItem } from "./ui/palette";
+import { SerialMonitor } from "./ui/serial";
+import { $, buildShell, setStatus } from "./ui/shell";
+import { installKeys } from "./ui/shortcuts";
 import { Workspace } from "./ui/workspace";
 
-/** Jumper wire colours, in the order students know from breadboard kits. */
-const WIRE_COLORS: Array<[string, string]> = [
-  ["Blue", "#1e6fd9"],
-  ["Red", "#d62f2f"],
-  ["Black", "#262626"],
-  ["Yellow", "#f5c400"],
-  ["Green", "#2ea84f"],
-  ["Grey", "#8c8c8c"],
-  ["White", "#f4f4f4"],
-  ["Orange", "#f07c16"],
-  ["Ochre", "#b8860b"],
-  ["Cyan", "#18b8c9"],
-  ["Brown", "#8b4513"],
-  ["Purple", "#8e44ad"],
-  ["Pink", "#e86fae"],
-];
+const START_NOTE = `
+  <b>Start here</b>
+  <ol>
+    <li>Drag parts from the <b>Parts</b> bin onto the breadboard.</li>
+    <li>Drag from one hole to another to add a wire.</li>
+    <li>Press <b>Simulate</b>.</li>
+  </ol>
+  <button class="btn small" data-act="examples">Open an example…</button> <button class="btn small" data-act="help">User Guide</button>`;
 
-const BREADBOARDS: Array<[BreadboardKind, string]> = [
-  ["full", "Full breadboard (830 points, 63 columns)"],
-  ["half", "Half breadboard (400 points, 30 columns)"],
-  ["mini", "Mini breadboard (170 points, 17 columns)"],
-  ["double", "Double breadboard (two halves joined, for ESP and development boards)"],
-  ["doubleFull", "Double full breadboard (two full boards joined, for wide boards)"],
-  ["none", "No breadboard (wire parts directly)"],
-];
+const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
+const showError = (e: unknown): void => setStatus(errorText(e), "error");
 
-function $(selector: string): HTMLElement {
-  const node = document.querySelector<HTMLElement>(selector);
-  if (!node) throw new Error(`Missing element ${selector}`);
-  return node;
+/** The parts and the breadboard sizes, fetched once from Rust. */
+async function loadCatalogue(): Promise<{ parts: PartDef[]; layouts: Map<BreadboardKind, BreadboardLayout> }> {
+  const layouts = new Map<BreadboardKind, BreadboardLayout>();
+  try {
+    const parts = await getCatalogue();
+    for (const [k] of BREADBOARDS) if (k !== "none") layouts.set(k, await getBreadboardLayout(k));
+    return { parts, layouts };
+  } catch (e) {
+    showError(e);
+    return { parts: [], layouts };
+  }
 }
-
-const tb = (id: string, icon: string, label: string, title: string): string =>
-  `<button class="tb-btn" id="${id}" title="${title}">${icon}<span>${label}</span></button>`;
-
-function shell(): void {
-  $("#app").innerHTML = `
-    <nav class="menubar" id="menubar" aria-label="Menu"></nav>
-    <div class="tabbar">
-      <button class="tab active" id="tab-bb">${icons.breadboard}<span>Breadboard</span></button>
-      <button class="tab" id="tab-code">${icons.code}<span>Code</span></button>
-      <span class="spacer"></span>
-      <span class="tab-project" id="project-name">Untitled</span>
-    </div>
-    <main class="stage" id="stage">
-      <div class="build-card" id="build-card" role="status" aria-live="polite" hidden>
-        <span class="build-spin" aria-hidden="true"></span>
-        <div class="build-info"><b id="build-title">Building the code</b><span id="build-step">Starting…</span>
-          <div class="build-bar indeterminate" id="build-bar"><i id="build-fill"></i></div></div>
-        <button class="btn small" id="build-stop" title="Stop building (F5)">Stop</button>
-      </div>
-      <div class="workspace" id="workspace"><div class="sim-banner" id="sim-banner" hidden></div><div class="empty-note">No project is open.<br/>Use <b>File &gt; New</b> (Ctrl+N) or <b>File &gt; Open</b> (Ctrl+O).</div></div>
-      <div class="code-view" id="code-view" hidden></div>
-      <section class="serial" id="serial">
-        <div class="serial-grip" id="serial-grip" title="Drag to change the height (double-click: normal height)"></div>
-        <div class="serial-head">${icons.serial}<span id="serial-title">Serial Monitor</span><span class="spacer"></span>
-          <button class="btn small serial-clear" id="btn-serial-clear" title="Clear the output">Clear</button>
-          <button class="icon-btn small-btn" id="btn-serial-close" title="Close Serial Monitor (Ctrl+Shift+M)" aria-label="Close Serial Monitor">${icons.close}</button>
-        </div>
-        <pre class="serial-body" id="serial-body">Serial output from the board will appear here when programs run.</pre>
-        <form class="serial-send" id="serial-send"><input id="serial-input" autocomplete="off" placeholder="Message to the board (Enter to send)"/><button class="btn small">Send</button></form>
-      </section>
-    </main>
-    <aside class="dock">
-      <section class="dock-panel parts-panel">
-        <div class="dock-title">Parts<button class="dock-close" id="btn-parts-close" title="Hide the Parts bin (View menu brings it back)" aria-label="Hide the Parts bin">${icons.close}</button></div>
-        <div class="dock-body" id="palette"></div>
-      </section>
-      <section class="dock-panel inspector-panel">
-        <div class="dock-title">Inspector<button class="dock-close" id="btn-inspector-close" title="Hide the Inspector (View menu brings it back)" aria-label="Hide the Inspector">${icons.close}</button></div>
-        <div class="dock-body inspector" id="inspector"></div>
-      </section>
-    </aside>
-    <div class="bottombar">
-      ${tb("tb-rot-left", icons.rotateLeft, "Rotate", "Rotate 90° anticlockwise (Ctrl+Shift+R)")}
-      ${tb("tb-rot-right", icons.rotate, "Rotate", "Rotate 90° clockwise (Ctrl+R)")}
-      ${tb("tb-flip-h", icons.flipH, "Flip", "Flip horizontal")}
-      ${tb("tb-flip-v", icons.flipV, "Flip", "Flip vertical")}
-      ${tb("tb-delete", icons.trash, "Delete", "Delete the selected part, wire or breadboard (Del)")}
-      <div class="tb-sep"></div>
-      <button class="sim-toggle" id="btn-sim" title="Start or stop the simulation (F5)">${icons.simulate}<span>Simulate</span></button>
-      <div class="routing" id="routing"></div>
-      <span class="spacer"></span>
-      ${tb("tb-zoom-out", icons.zoomOut, "Zoom out", "Zoom out (Ctrl+-)")}
-      <span class="zoom-text" id="zoom-text">100%</span>
-      ${tb("tb-zoom-in", icons.zoomIn, "Zoom in", "Zoom in (Ctrl++)")}
-      ${tb("tb-fit", icons.fit, "Fit in Window", "Fit in window (Ctrl+0)")}
-      ${tb("tb-actual", icons.actual, "Actual Size", "Actual size (Ctrl+1)")}
-    </div>
-    <footer class="statusbar">
-      <span id="status-text">Ready</span>
-      <span class="spacer"></span>
-      <span id="status-hover"></span>
-      <button class="status-btn" id="btn-serial-open" title="Show Serial Monitor (Ctrl+Shift+M)">${icons.serial}<span id="serial-open-label">Serial Monitor</span></button>
-      <span id="status-xy" class="status-xy"></span>
-      <span id="status-version"></span>
-    </footer>`;
-}
-
-function setStatus(text: string, isError = false): void {
-  const s = $("#status-text");
-  s.textContent = text;
-  s.classList.toggle("error", isError);
-}
-
-const SHORTCUTS: Array<[string, string]> = [
-  ["F5", "Start or stop the simulation"],
-  ["Esc", "Stop the simulation (or cancel a wire being drawn)"],
-  ["F1", "Open the User Guide"],
-  ["F11", "Presentation mode: full screen, hide the side panes and the Serial Monitor"],
-  ["While simulating", "Hold a push button with the mouse; click a slide or toggle switch to flip it; click a knob, LDR, thermistor or IR sensor"],
-  ["Ctrl+N / Ctrl+O / Ctrl+S", "New, open, save project"],
-  ["Ctrl+Z / Ctrl+Y", "Undo, redo"],
-  ["Ctrl+D", "Duplicate the selected part"],
-  ["Delete", "Delete the selected part, wire or breadboard"],
-  ["Ctrl+R or R", "Rotate 90° clockwise"],
-  ["Ctrl+Shift+R", "Rotate 90° anticlockwise"],
-  ["Ctrl+Alt+R", "Rotate 45° clockwise"],
-  ["Drag from a hole or pin", "Draw a wire"],
-  ["Drag a wire", "Bend it; hold Shift for a right angle"],
-  ["Double-click a bend", "Remove the bend"],
-  ["Ctrl+Shift+M", "Show or hide the Serial Monitor"],
-  ["Ctrl+0 / Ctrl+1", "Fit in window, actual size"],
-];
 
 async function main(): Promise<void> {
   installDefs();
-  shell();
-  const showError = (msg: string): void => setStatus(msg, true);
-
-  let parts: PartDef[] = [];
-  try {
-    parts = await getCatalogue();
-  } catch (e) {
-    showError(errorText(e));
-  }
-  // The layout of every breadboard size, fetched once.
-  const layouts = new Map<BreadboardKind, BreadboardLayout>();
-  try {
-    for (const [k] of BREADBOARDS) if (k !== "none") layouts.set(k, await getBreadboardLayout(k));
-  } catch (e) {
-    showError(errorText(e));
-  }
+  buildShell();
+  const win = getCurrentWindow();
+  const { parts, layouts } = await loadCatalogue();
   const editor = new Editor(new Map(parts.map((p) => [p.kind, p])), showError);
-  let contextMenu: (x: number, y: number) => void = () => undefined;
-  let onPress: (id: string, down: boolean) => void = () => undefined;
-  const controls = new ControlPopup($("#workspace"), editor);
-  editor.subscribe(() => controls.sync());
-  const workspace = new Workspace($("#workspace"), editor, {
+
+  // ---- The parts of the window. Their events come after everything exists ----
+
+  const workspace: Workspace = new Workspace($("#workspace"), editor, {
     onHover: (text) => {
       $("#status-hover").textContent = text;
     },
     onZoom: (percent) => {
       $("#zoom-text").textContent = `${percent}%`;
     },
-    onStatus: (text) => setStatus(text),
-    onContextMenu: (x, y) => contextMenu(x, y),
-    onPress: (id, down) => onPress(id, down),
-    onControl: (id, x, y) => controls.open(id, x, y),
-    onPartDialog: (id) => void showSupply(id),
+    onStatus: (text, warn) => setStatus(text || "Ready.", warn ? "warn" : ""),
     onPointer: (x, y) => {
-      $("#status-xy").textContent = `x: ${x.toFixed(3)}  y: ${y.toFixed(3)} in`;
+      $("#status-xy").textContent = `x: ${x.toFixed(2)}  y: ${y.toFixed(2)} in`;
     },
+    onContextMenu: (x, y, onTag) => contextMenu(x, y, onTag),
+    onPress: (id, down) => sim.press(id, down),
+    onControl: (id, x, y) => controls.open(id, x, y),
+    onPartDialog: (id) => void actions.supply(id),
+    onOpenCode: (id) => actions.editCode(id),
   });
-  let closed = false;
-  buildPalette(
+  const controls = new ControlPopup($("#workspace"), editor);
+  const addItem = (item: BinItem): void => {
+    if (files.closed) return;
+    if (item.type === "part") workspace.addPart(item.def.kind, item.props);
+    else workspace.addBreadboard(item.layout.kind, item.layout);
+  };
+  const inspector: Inspector = new Inspector($("#inspector"), editor, {
+    turn: (id, degrees) => actions.turnTo(id, degrees),
+    sim: () => workspace.sim,
+    setWireColor: (c) => actions.wireColor(c),
+    breadboards: BREADBOARDS,
+    add: addItem,
+    editCode: (id) => actions.editCode(id),
+    editTag: () => actions.label(),
+    pointAt: (e) => workspace.pointAt(e),
+  });
+  const bin = new PartsBin(
     $("#palette"),
     parts,
-    (kind, e, props) => {
-      if (!closed) workspace.beginPlace(kind, e, props);
-    },
-    BREADBOARDS.flatMap(([k, n]) => {
+    BREADBOARDS.flatMap(([k, title]) => {
       const layout = layouts.get(k);
-      return layout ? [{ kind: k, name: n.replace(/ \(.*$/, ""), title: n, layout }] : [];
+      return layout ? [{ type: "breadboard" as const, name: title.replace(/ \(.*$/, ""), title, layout }] : [];
     }),
-    (kind, e) => {
-      const layout = layouts.get(kind);
-      if (!closed && layout) workspace.beginPlaceBreadboard(kind, layout, e);
+    {
+      choose: (item) => {
+        editor.select(null);
+        inspector.peek(item);
+        setStatus(`${item.name}: drag it onto the workspace, or double-click it.`);
+      },
+      drag: (item, e) => {
+        if (files.closed) return;
+        if (item.type === "part") workspace.beginPlace(item.def.kind, e, item.props);
+        else workspace.beginPlaceBreadboard(item.layout.kind, item.layout, e);
+      },
+      add: addItem,
     },
   );
-
-  let shownBoards = "";
-  const syncBreadboard = async (): Promise<void> => {
-    const now = JSON.stringify(editor.project.breadboards);
-    if (now === shownBoards) return;
-    shownBoards = now;
-    workspace.setBreadboards(
-      editor.project.breadboards.flatMap((placement) => {
-        const layout = layouts.get(placement.kind);
-        return layout ? [{ placement, layout }] : [];
-      }),
-    );
-    workspace.render();
-  };
-
-  const win = getCurrentWindow();
-  let lastTitle = "";
-
-  // ---- Simulation ----
-
-  let running = false;
-  let simTicket = 0;
-  const burnt = new Set<string>();
-  const banner = $("#sim-banner");
-
-  /** Tells the student what they can work with the mouse in this circuit. */
-  const simHints = (kinds: Set<string>): string => {
-    const hints: string[] = [];
-    if (kinds.has("push-button") || kinds.has("push-button-2pin")) hints.push("hold a push button down with the mouse");
-    if (["slide-switch", "switch-spst", "switch-spdt", "switch-dpdt"].some((k) => kinds.has(k))) hints.push("click a switch to flip it");
-    const names: Record<string, string> = {
-      potentiometer: "potentiometer",
-      ldr: "LDR",
-      thermistor: "thermistor",
-      "hc-sr04": "ultrasonic sensor",
-      dht11: "DHT11",
-      pir: "PIR sensor",
-      "ir-sensor": "IR sensor",
-    };
-    const adjustable = Object.keys(names).filter((k) => kinds.has(k)).map((k) => names[k]);
-    if (adjustable.length) hints.push(`click the ${adjustable.join(", ")} to change it`);
-    if (kinds.has("dc-supply")) hints.push("drag the supply knobs to set volts and current");
-    if (!hints.length) return "";
-    const t = hints.join("; ");
-    return ` ${t.charAt(0).toUpperCase()}${t.slice(1)}.`;
-  };
-
-  const showSim = (r: SimResult | null): void => {
-    workspace.sim = r;
-    workspace.render();
-    inspector.update();
-    const buzzers = r ? Object.entries(r.parts).filter(([id, s]) => s.on && editor.part(id)?.kind === "buzzer") : [];
-    buzz(soundOn && buzzers.length ? Math.max(...buzzers.map(([, s]) => s.level)) : 0);
-    if (!r) {
-      banner.hidden = true;
-      return;
-    }
-    const LED_KINDS = new Set(["led", "rgb-led", "rgb-led-2pin"]);
-    const leds = Object.entries(r.parts).filter(([id, s]) => s.on && LED_KINDS.has(editor.part(id)?.kind ?? "")).length;
-    if (r.warnings.length) {
-      banner.hidden = false;
-      banner.className = "sim-banner warn";
-      banner.textContent = `⚠ ${r.warnings[0]}${r.warnings.length > 1 ? `  (+${r.warnings.length - 1} more)` : ""}`;
-      banner.title = r.warnings.join("\n");
-    } else {
-      banner.hidden = false;
-      banner.className = "sim-banner ok";
-      const kinds = new Set(editor.project.parts.map((p) => p.kind));
-      const ledText = [...kinds].some((k) => LED_KINDS.has(k)) ? ` · ${leds} LED${leds === 1 ? "" : "s"} on` : "";
-      const head = programMode ? `Program running · ${(programMs / 1000).toFixed(1)} s` : "Simulating";
-      banner.textContent = `${head}${ledText}.${simHints(kinds)}`;
-      banner.title = "";
-    }
-  };
-
-  // ---- Board programs ----
-  let programMode = false;
-  let programMs = 0;
-  let serialFresh = true;
-  const serialBody = $("#serial-body");
-  const appendSerial = (text: string): void => {
-    if (serialFresh) {
-      serialBody.textContent = "";
-      serialFresh = false;
-    }
-    serialBody.classList.add("live");
-    const atEnd = serialBody.scrollTop + serialBody.clientHeight >= serialBody.scrollHeight - 4;
-    serialBody.textContent += text;
-    // Keep the monitor light on long runs.
-    const t = serialBody.textContent ?? "";
-    if (t.length > 60000) serialBody.textContent = t.slice(t.length - 40000);
-    if (atEnd) serialBody.scrollTop = serialBody.scrollHeight;
-  };
-  /** Empties the Serial Monitor or Shell and shows its starting hint. */
-  const resetSerial = (): void => {
-    serialFresh = true;
-    serialBody.classList.remove("live");
-    serialBody.textContent =
-      $("#serial-title").textContent === "Shell"
-        ? "MicroPython output will appear here when the program runs."
-        : "Serial output from the board will appear here when programs run.";
-  };
-  /** True if the board's code is MicroPython. */
-  const runsPython = (b: PlacedPart): boolean => langOf(b) === "python" && effectiveCode(b) !== null;
-  /** Names the lower pane after the boards' languages: Shell for MicroPython (as in Thonny), Serial Monitor for Arduino. */
-  const updateSerialTitle = (): void => {
-    const boards = editor.project.parts.filter((p) => PROGRAM_BOARDS.has(p.kind));
-    const py = boards.filter(runsPython).length;
-    const title = py === 0 ? "Serial Monitor" : py === boards.length ? "Shell" : "Serial Monitor / Shell";
-    if ($("#serial-title").textContent === title) return;
-    $("#serial-title").textContent = title;
-    $("#serial-open-label").textContent = title;
-    $("#btn-serial-close").title = `Close ${title} (Ctrl+Shift+M)`;
-    $("#btn-serial-open").title = `Show ${title} (Ctrl+Shift+M)`;
-    ($("#serial-input") as HTMLInputElement).placeholder =
-      py === boards.length && py > 0 ? "Type into the Shell (Enter to send)" : "Message to the board (Enter to send)";
-    if (serialFresh)
-      serialBody.textContent =
-        py === boards.length && py > 0
-          ? "MicroPython output will appear here when the program runs."
-          : "Serial output from the board will appear here when programs run.";
-  };
-  const onRun = (o: RunOutput): void => {
-    if (!running || !programMode) return;
-    programMs = o.ms;
-    for (const [id, text] of Object.entries(o.serial)) {
-      const boards = editor.project.parts.filter((p) => PROGRAM_BOARDS.has(p.kind) && p.props.program);
-      const p = editor.part(id);
-      appendSerial(boards.length > 1 && p ? text.replace(/^/gm, `[${editor.label(p)}] `) : text);
-    }
-    if (o.faults[0]) setStatus(o.faults[0], true);
-    if (o.result) {
-      const fresh = Object.entries(o.result.parts).filter(([id, s]) => s.burnt && !burnt.has(id));
-      for (const [id] of fresh) burnt.add(id);
-      showSim(o.result);
-    }
-  };
-  /** The ESP8266 MicroPython firmware has been added (it is not shipped with the program). */
-  let esp8266Ready = false;
-  esp8266FirmwareStatus()
-    .then((s) => {
-      esp8266Ready = s.present;
-    })
-    .catch(() => {
-      esp8266Ready = false;
-    });
-  const startProgram = async (): Promise<void> => {
-    programMode = true;
-    programMs = 0;
-    serialFresh = true;
-    try {
-      await runStart(editor.project, { pressed: [...workspace.pressed], burnt: [...burnt] }, onRun);
-    } catch (e) {
-      showError(errorText(e));
-      setRunning(false);
-    }
-  };
-
-  const resimulate = async (): Promise<void> => {
-    if (!running) return;
-    if (programMode !== hasProgram(editor.project)) {
-      // A program was loaded or removed while simulating: start again.
-      setRunning(true);
-      return;
-    }
-    if (programMode) {
-      runUpdate(editor.project).catch((e) => showError(errorText(e)));
-      return;
-    }
-    const ticket = ++simTicket;
-    try {
-      const r = await simulate(editor.project, { pressed: [...workspace.pressed], burnt: [...burnt] });
-      if (ticket !== simTicket || !running) return;
-      // A part that burns stays broken for the rest of this run.
-      const fresh = Object.entries(r.parts).filter(([id, s]) => s.burnt && !burnt.has(id));
-      if (fresh.length) {
-        for (const [id] of fresh) burnt.add(id);
-        const warnings = r.warnings;
-        const again = await simulate(editor.project, { pressed: [...workspace.pressed], burnt: [...burnt] });
-        if (ticket !== simTicket || !running) return;
-        again.warnings = [...new Set([...warnings, ...again.warnings])];
-        showSim(again);
-        return;
-      }
-      showSim(r);
-    } catch (e) {
-      showError(errorText(e));
-    }
-  };
-
-  /** Why the circuit cannot be simulated yet, or null if it can. */
-  const simBlocker = (): string | null => {
-    const ps = editor.project.parts;
-    if (!ps.length) return "Nothing to simulate yet. Drag parts from the Parts bin onto the breadboard first.";
-    const powered = ps.some((p) => {
-      const c = editor.defs.get(p.kind)?.category;
-      return c === "boards" || c === "power";
-    });
-    if (!powered) return "Add a power source first: a battery or an Arduino board.";
-    return null;
-  };
-
-  // ---- Building the code (Arduino C++ and AVR C) before the simulation starts ----
-  let building = false;
-  /** A sentence about the last build, shown when the simulation starts. */
-  let buildNote = "";
-  let cardTimer = 0;
-  /** The Simulate button and the card over the workspace while code is built. */
-  const showBuilding = (on: boolean, title = "Building the code"): void => {
-    building = on;
-    document.body.classList.toggle("building", on);
-    const b = $("#btn-sim");
-    b.classList.toggle("compiling", on);
-    b.innerHTML = on ? `<span class="build-spin small" aria-hidden="true"></span><span>Building…</span>` : `${icons.simulate}<span>Simulate</span>`;
-    b.title = on ? "Building the code. Click to stop (F5)." : "Start or stop the simulation (F5)";
-    const card = $("#build-card");
-    window.clearTimeout(cardTimer);
-    if (on) {
-      $("#build-title").textContent = title;
-      $("#build-step").textContent = "Starting…";
-      $("#build-bar").classList.add("indeterminate");
-      ($("#build-fill") as HTMLElement).style.width = "";
-      // A quick build does not flash the card.
-      cardTimer = window.setTimeout(() => (card.hidden = false), 250);
-    } else card.hidden = true;
-  };
-  /** Shows a build step on the card and in the status bar. */
-  const buildStep = (name: string, text: string, share: number): void => {
-    const pct = Math.round(share * 100);
-    $("#build-step").textContent = `${text}… ${pct} %`;
-    $("#build-bar").classList.remove("indeterminate");
-    ($("#build-fill") as HTMLElement).style.width = `${pct}%`;
-    setStatus(`${name}: ${text}… ${pct} %`);
-  };
-  /** Keeps a built program on its board. Derived settings: the project is not marked changed. */
-  const keepProgram = (b: PlacedPart, lang: string, code: string, r: CompileResult): void => {
-    if (!r.program) return;
-    b.props.program = r.program;
-    b.props.programOf = codeHash(langOf(b), code);
-    b.props.programName = ESP_BOARDS.has(b.kind)
-      ? "sketch.ino.bin"
-      : lang === "asm51"
-        ? "main.a51.hex"
-        : lang === "avrc" || lang === "c51"
-          ? "main.c.hex"
-          : "sketch.ino.hex";
-    b.props.programBytes = String(r.flash);
-    b.props.programHz = String(r.hz);
-  };
-  /** Builds one board's code; returns the result, or null if the build could not run. */
-  const buildBoard = async (b: PlacedPart): Promise<CompileResult | null> => {
-    const lang = langOf(b);
-    const code = effectiveCode(b) ?? "";
-    const name = editor.label(b);
-    setStatus(`${name}: building the code…`);
-    $("#build-title").textContent = `Building the code of ${name}`;
-    try {
-      const r = await compileCode(editor.project, b.id, lang, code, (e) => buildStep(name, e.text, e.share));
-      codeView.setMessages(b.id, r.messages);
-      if (r.ok) keepProgram(b, lang, code, r);
-      return r;
-    } catch (e) {
-      setStatus(`${name}: ${errorText(e)}`, true);
-      return null;
-    }
-  };
-  /** The boards whose code must be built before they run: changed code, or a changed clock. */
-  const boardsToBuild = async (): Promise<PlacedPart[]> => {
-    const parts = editor.project.parts;
-    const list = prepareCode(parts).filter(canBuild);
-    for (const b of parts) {
-      if (!canBuild(b) || list.includes(b) || !b.props.program || !b.props.programHz) continue;
-      const hz = await boardClock(editor.project, b.id).catch(() => null);
-      if (hz && Math.round(hz) !== Number(b.props.programHz)) list.push(b);
-    }
-    return list;
-  };
-  /** Builds the code that changed. False if there were mistakes (they are shown in the Code tab). */
-  const buildCode = async (): Promise<boolean> => {
-    // A board whose code was emptied runs nothing: say so instead of running an old program.
-    const empty = editor.project.parts.find((b) => canBuild(b) && b.props.code !== undefined && !b.props.code.trim());
-    if (empty) {
-      editCode(empty.id);
-      setStatus(`The code of ${editor.label(empty)} is empty. Write or paste a program, then press Simulate.`, true);
-      return false;
-    }
-    const list = await boardsToBuild();
-    buildNote = "";
-    if (!list.length) return true;
-    showBuilding(true);
-    try {
-      for (const b of list) {
-        const r = await buildBoard(b);
-        if (!r) return false;
-        if (!r.ok) {
-          editCode(b.id);
-          setStatus(`${editor.label(b)}: ${r.summary}`, true);
-          return false;
-        }
-        buildNote = list.length === 1 ? `${r.summary} ` : "";
-      }
-      return true;
-    } finally {
-      showBuilding(false);
-    }
-  };
-  /** Check: builds the shown board's code without running it. */
-  const checkCode = async (): Promise<void> => {
-    if (building) return;
-    const b = codeView.board ?? programBoard();
-    if (!b || !runsCode(b.kind)) {
-      setStatus("Place a board first: its code is checked here.", true);
-      return;
-    }
-    if (!canBuild(b)) {
-      const lang = LANG_NAMES[langOf(b)];
-      setStatus(langOf(b) === "python" ? `${editor.label(b)}: MicroPython is checked when it runs. Press Simulate.` : `${editor.label(b)}: ${lang} cannot be built in this version yet.`, true);
-      return;
-    }
-    prepareCode(editor.project.parts);
-    showBuilding(true);
-    try {
-      const r = await buildBoard(b);
-      if (r && !r.ok) {
-        editCode(b.id);
-        setStatus(`${editor.label(b)}: ${r.summary}`, true);
-      } else if (r) setStatus(`${editor.label(b)}: no mistakes. ${r.summary}`);
-    } finally {
-      showBuilding(false);
-    }
-  };
-
-  const setRunning = (on: boolean): void => {
-    if (building) {
-      // Simulate, Stop or F5 while the code is being built: stop building.
-      void compileCancel();
-      return;
-    }
-    const why = on ? (closed ? "No project is open. Use File > New or File > Open." : simBlocker()) : null;
-    if (why) {
-      if (running) setRunning(false);
-      setStatus(why, true);
-      return;
-    }
-    if (on) {
-      if (running) setRunning(false);
-      void buildCode().then((ok) => {
-        if (ok) begin(true);
-      });
-      return;
-    }
-    begin(false);
-  };
-  const begin = (on: boolean): void => {
-    // Make each board's program from the code in the Code tab.
-    const stale = on ? prepareCode(editor.project.parts) : [];
-    if (on && !esp8266Ready && needsEsp8266Firmware(editor.project)) {
-      // MicroPython on the ESP8266 needs the firmware the student adds once.
-      if (running) setRunning(false);
-      void ensureEsp8266Firmware(setStatus).then((ok) => {
-        esp8266Ready = ok;
-        if (ok) setRunning(true);
-        else setStatus("The ESP8266 MicroPython program cannot run until its firmware is added (File > ESP8266 MicroPython firmware…).", true);
-      });
-      return;
-    }
-    if (programMode) void runStop();
-    programMode = false;
-    running = on;
-    // Watch the simulation: leave the Code tab.
-    if (on && !$("#code-view").hidden) showTab(false);
-    burnt.clear();
-    workspace.pressed.clear();
-    const b = $("#btn-sim");
-    b.classList.toggle("running", on);
-    b.innerHTML = on ? `${icons.stop}<span>Stop</span>` : `${icons.simulate}<span>Simulate</span>`;
-    document.body.classList.toggle("simulating", on);
-    if (on && stale.length) {
-      // ESP32/ESP8266 Arduino C++ and 8051 code: their compilers come in the next updates.
-      const names = stale.map((b) => `${editor.label(b)} (${LANG_NAMES[langOf(b)]})`).join(", ");
-      setStatus(
-        `The code of ${names} cannot be compiled in this version yet. ${stale.some((b) => b.props.program) ? "The last built program runs instead." : "That board runs no program."}`,
-        true,
-      );
-    }
-    if (on && hasProgram(editor.project)) {
-      if (!stale.length) setStatus(`${buildNote}Program running on the board. Change the circuit and it updates at once.`);
-      void startProgram();
-    } else if (on) {
-      setStatus("Simulation running. Change the circuit and it updates at once.");
-      void resimulate();
-    } else {
-      simTicket++;
-      controls.close();
-      showSim(null);
-      setStatus("Simulation stopped.");
-    }
-  };
-  onPress = (id, down) => {
-    if (down) workspace.pressed.add(id);
-    else workspace.pressed.delete(id);
-    workspace.render();
-    if (programMode) runInput([...workspace.pressed], [...burnt]).catch((e) => showError(errorText(e)));
-    else void resimulate();
-  };
-  let soundOn = true;
-
-  // ---- Preferences ----
-
-  let prefs: Prefs = {
-    alignToGrid: true,
-    curvyWires: false,
-    showGrid: true,
-    buzzerSound: true,
-    autoReload: true,
-    breadboard: "half",
-    exportDpi: 300,
-    exportFormat: "png",
-  };
-  const applyPrefs = (): void => {
-    workspace.alignToGrid = prefs.alignToGrid;
-    workspace.curvyWires = prefs.curvyWires;
-    document.body.classList.toggle("no-grid", !prefs.showGrid);
-    soundOn = prefs.buzzerSound;
-  };
-  /** Changes some preferences and saves them. */
-  const updatePrefs = (change: Partial<Prefs>): void => {
-    prefs = { ...prefs, ...change };
-    applyPrefs();
-    setPrefs(prefs)
-      .then((p) => (prefs = p))
-      .catch((e) => showError(errorText(e)));
-  };
-  const setAlign = (on: boolean): void => {
-    updatePrefs({ alignToGrid: on });
-    if (on) {
-      const n = editor.snapAll(snap);
-      setStatus(n ? `Align to grid is on: ${n} part${n === 1 ? "" : "s"} moved onto the grid. Ctrl+Z puts them back.` : "Align to grid is on.");
-    } else {
-      setStatus("Align to grid is off: parts move freely. Their pins only connect when they sit exactly on a hole or pin.");
-    }
-  };
-
-  // ---- Actions used by buttons, menus and keys ----
-
-  const selectedPart = (): string | null => (editor.selection?.type === "part" ? editor.selection.id : null);
-  const selectedWire = (): string | null => (editor.selection?.type === "wire" ? editor.selection.id : null);
-  const snap = workspace.snapPart.bind(workspace);
-
-  const rotate = (deg: number): void => {
-    const id = selectedPart();
-    if (id) editor.rotatePart(id, deg, snap);
-  };
-  const flip = (axis: "h" | "v"): void => {
-    const id = selectedPart();
-    if (id) editor.flipPart(id, axis, snap);
-  };
-  const setAngle = async (): Promise<void> => {
-    const id = selectedPart();
-    const p = id ? editor.part(id) : undefined;
-    if (!p) return;
-    const v = await askNumber("Rotate part", "Angle (clockwise; use a minus sign for anticlockwise)", p.rotation, "degrees");
-    if (v !== null) editor.setRotation(p.id, v, snap);
-  };
-  const deleteSelected = (): void => {
-    const what = editor.deleteSelection();
-    if (what) setStatus(`${what} deleted. Press Ctrl+Z to bring it back.`);
-  };
-  const duplicate = (): void => {
-    const p = editor.duplicateSelection();
-    if (p) setStatus(`${editor.label(p)} added.`);
-  };
-  const setWireColor = (color: string): void => {
-    workspace.wireColor = color;
-    const id = selectedWire();
-    if (id) editor.setWireColor(id, color);
-  };
-
-  const serialShown = (): boolean => !$("#stage").classList.contains("no-serial");
-  const toggleSerial = (show = !serialShown()): void => {
-    $("#stage").classList.toggle("no-serial", !show);
-    $("#btn-serial-open").classList.toggle("shown", !show);
-  };
-
-  // ---- Panes and presentation mode ----
-  const paneShown = (name: "parts" | "inspector"): boolean => !document.body.classList.contains(`no-${name}`);
-  const syncDock = (): void => {
-    document.body.classList.toggle("no-dock", !paneShown("parts") && !paneShown("inspector"));
-    // The workspace changed size: keep the circuit in view.
-    requestAnimationFrame(() => workspace.fit());
-  };
-  const togglePane = (name: "parts" | "inspector", show = !paneShown(name)): void => {
-    document.body.classList.toggle(`no-${name}`, !show);
-    syncDock();
-  };
-  /** What was shown before presentation mode, to put back afterwards. */
-  let beforePresent: { parts: boolean; inspector: boolean; serial: boolean } | null = null;
-  const presenting = (): boolean => beforePresent !== null;
-  const togglePresent = async (): Promise<void> => {
-    if (beforePresent) {
-      const b = beforePresent;
-      beforePresent = null;
-      document.body.classList.remove("presenting");
-      document.body.classList.toggle("no-parts", !b.parts);
-      document.body.classList.toggle("no-inspector", !b.inspector);
-      toggleSerial(b.serial);
-      await win.setFullscreen(false).catch(() => undefined);
-      syncDock();
-      setStatus("Presentation mode off.");
-      return;
-    }
-    beforePresent = { parts: paneShown("parts"), inspector: paneShown("inspector"), serial: serialShown() };
-    document.body.classList.add("presenting", "no-parts", "no-inspector");
-    toggleSerial(false);
-    await win.setFullscreen(true).catch(() => undefined);
-    syncDock();
-    setStatus("Presentation mode: press F11 or Esc to come back.");
-  };
-
-  const showTab = (code: boolean): void => {
-    $("#tab-bb").classList.toggle("active", !code);
-    $("#tab-code").classList.toggle("active", code);
-    $("#workspace").hidden = code;
-    $("#code-view").hidden = !code;
-    if (code) {
-      codeView.render();
-      requestAnimationFrame(() => codeView.focus());
-    }
-  };
-
-  // ---- Code tab: programs on the boards ----
-
-  /** The board a program goes to: the selected board, else the first one that runs programs. */
-  const programBoard = (only?: Set<string>): PlacedPart | undefined => {
-    const kinds = only ?? PROGRAM_BOARDS;
-    const id = selectedPart();
-    const sel = id ? editor.part(id) : undefined;
-    if (sel && kinds.has(sel.kind)) return sel;
-    return editor.project.parts.find((p) => kinds.has(p.kind));
-  };
-  const codeView = new CodeView($("#code-view"), editor, {
-    setStatus: (msg, warn) => setStatus(msg, warn),
-    simulate: () => setRunning(!running),
-    check: () => void checkCode(),
+  const codeView: CodeView = new CodeView($("#code-view"), editor, {
+    setStatus: (msg, warn) => setStatus(msg, warn ? "warn" : ""),
+    simulate: () => sim.toggle(),
+    restart: () => sim.start(),
+    check: () => void sim.check(),
     label: (p) => editor.label(p),
   });
-  /** Shows a board's code in the Code tab. */
-  const editCode = (id: string): void => {
-    codeView.select(id);
-    showTab(true);
-  };
-
-  // The Serial Monitor / Shell height: drag its top edge, like Arduino IDE and Thonny.
-  {
-    const stage = $("#stage");
-    const grip = $("#serial-grip");
-    const setHeight = (h: number): void => {
-      const max = Math.max(80, stage.clientHeight - 120);
-      const v = Math.round(Math.min(max, Math.max(60, h)));
-      stage.style.setProperty("--serial-h", `${v}px`);
-      try {
-        localStorage.setItem("serialHeight", String(v));
-      } catch {
-        // Not saved; the height still applies now.
-      }
-    };
-    try {
-      const saved = Number(localStorage.getItem("serialHeight"));
-      if (saved > 0) stage.style.setProperty("--serial-h", `${saved}px`);
-    } catch {
-      // Use the normal height.
-    }
-    grip.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      grip.setPointerCapture(e.pointerId);
-      grip.classList.add("dragging");
-      const move = (ev: PointerEvent): void => setHeight(stage.getBoundingClientRect().bottom - ev.clientY);
-      const up = (): void => {
-        grip.classList.remove("dragging");
-        grip.removeEventListener("pointermove", move);
-        grip.removeEventListener("pointerup", up);
-        grip.removeEventListener("pointercancel", up);
-      };
-      grip.addEventListener("pointermove", move);
-      grip.addEventListener("pointerup", up);
-      grip.addEventListener("pointercancel", up);
-    });
-    grip.addEventListener("dblclick", () => setHeight(140));
-  }
-
-  $("#serial-send").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const input = $("#serial-input") as HTMLInputElement;
-    const board = programBoard();
-    if (!programMode || !board?.props.program) {
-      setStatus("Start the simulation with a program on the board first (F5).", true);
-      return;
-    }
-    runSerial(board.id, `${input.value}\n`).catch((err) => showError(errorText(err)));
-    input.value = "";
+  const serial: SerialMonitor = new SerialMonitor($("#serial"), {
+    setStatus,
+    send: (board, text) => sim.send(board, text),
+    onShown: () => undefined,
   });
-
-  const showShortcuts = (): void => {
-    void ask("Keyboard and mouse", SHORTCUTS.map(([k, d]) => `${k}: ${d}`).join("\n"), [{ id: "ok", label: "OK", primary: true }]);
-  };
-
-  const inspector = new Inspector($("#inspector"), editor, {
-    snap,
-    sim: () => workspace.sim,
-    wireColors: WIRE_COLORS,
-    setWireColor,
-    breadboards: BREADBOARDS,
+  const layout = new Layout({
+    onView: (view) => {
+      if (view === "circuit") return;
+      codeView.render();
+      if (view === "code") requestAnimationFrame(() => codeView.focus());
+    },
+    setFullscreen: (on) => win.setFullscreen(on).catch(() => undefined),
+    serialShown: () => serial.shown,
+    showSerial: (on) => serial.show(on),
   });
+  const prefs = new Preferences((p) => {
+    workspace.alignToGrid = p.alignToGrid;
+    workspace.curvyWires = p.curvyWires;
+    workspace.autoWireColors = p.autoWireColors;
+    document.body.classList.toggle("no-grid", !p.showGrid);
+  });
+  const sim: Simulation = new Simulation({
+    editor,
+    workspace,
+    layout,
+    serial,
+    codeView,
+    inspector,
+    controls,
+    closed: () => files.closed,
+    soundOn: () => prefs.value.buzzerSound,
+  });
+  const base = { editor, workspace, layout, bin, codeView, serial, sim, prefs };
+  const files: Files = new Files(base);
+  const actions: Actions = new Actions({ ...base, files });
+  const app: App = { ...base, files, actions };
+  const contextMenu = buildMenus(app);
+  installKeys(app, controls);
 
+  // ---- Keeping everything up to date ----
+
+  let title = "";
   /** The project name in the tab bar and window title, with • when not saved. */
   const updateTitle = (): void => {
     const name = `${editor.name}${editor.dirty ? " •" : ""}`;
+    $("#project-name").title = editor.path ?? "This project is not saved yet.";
+    if (name === title) return;
+    title = name;
     $("#project-name").textContent = name;
-    const title = `${name} - VSA Simulator`;
-    if (title !== lastTitle) {
-      lastTitle = title;
-      win.setTitle(title).catch(() => undefined);
-    }
+    win.setTitle(`${name} - VSA Simulator`).catch(() => undefined);
   };
-  editor.onCodeChange = updateTitle;
+  editor.onCodeChange = () => {
+    updateTitle();
+    sim.codeChanged();
+  };
   editor.onLoad = () => codeView.reset();
 
+  let boards = "";
+  let circuit = "";
+  let warning = "";
   editor.subscribe(() => {
-    void syncBreadboard();
+    const { parts: ps, wires, breadboards } = editor.project;
+    const shown = JSON.stringify(breadboards);
+    if (shown !== boards) {
+      boards = shown;
+      workspace.setBreadboards(
+        breadboards.flatMap((placement) => {
+          const l = layouts.get(placement.kind);
+          return l ? [{ placement, layout: l }] : [];
+        }),
+      );
+    }
     workspace.render();
+    if (editor.selected.length) bin.clear();
     inspector.update();
-    const hasSel = editor.selection !== null;
-    const isPart = editor.selection?.type === "part";
-    for (const id of ["#tb-rot-left", "#tb-rot-right", "#tb-flip-h", "#tb-flip-v"]) ($(id) as HTMLButtonElement).disabled = !isPart;
-    ($("#tb-delete") as HTMLButtonElement).disabled = !hasSel;
-    const nets = editor.connections?.nets.filter((n) => n.pins.length > 1).length ?? 0;
-    $("#routing").textContent = `${editor.project.parts.length} parts · ${editor.project.wires.length} wires · ${nets} connections`;
+    controls.sync();
+    if (layout.codeShown) codeView.render();
+    serial.setBoards(
+      ps.filter((p) => runsCode(p.kind)).map((p) => ({ id: p.id, label: editor.label(p), python: langOf(p) === "python" && effectiveCode(p) !== null })),
+    );
+    const turns = editor.selectedParts().some((p) => p.props.locked !== "1");
+    for (const id of ["#tb-rot-left", "#tb-rot-right", "#tb-flip-h", "#tb-flip-v"]) $<HTMLButtonElement>(id).disabled = !turns;
+    $<HTMLButtonElement>("#tb-label").disabled = !editor.selectedParts().length;
+    $<HTMLButtonElement>("#tb-delete").disabled = !editor.selected.length;
+    $("#routing").textContent = `${plural(ps.length, "part")} · ${plural(wires.length, "wire")} · ${plural(joints(editor.connections), "connection")}`;
+    $("#start-note").hidden = files.closed || ps.length > 0 || wires.length > 0;
     updateTitle();
-    if (!$("#code-view").hidden) codeView.render();
-    updateSerialTitle();
-    const why = simBlocker();
-    const simBtn = $("#btn-sim") as HTMLButtonElement;
-    simBtn.disabled = !running && why !== null;
-    simBtn.title = why ?? (running ? "Stop the simulation (Esc or F5)" : "Start the simulation (F5)");
-    if (running && why) {
-      setRunning(false);
-      setStatus(why, true);
-    } else if (running) void resimulate();
-    else {
-      const warn = editor.connections?.warnings[0];
-      if (warn) setStatus(warn, true);
+    sim.showButton();
+    // A running simulation is told only about changes of the circuit.
+    const now = sim.running ? JSON.stringify([breadboards, ps.map((p) => ({ ...p, props: { ...p.props, label: "", locked: "" } })), wires]) : "";
+    if (now !== circuit) {
+      const first = circuit === "";
+      circuit = now;
+      if (now && !first) sim.circuitChanged();
+    }
+    // Mistakes that are wrong at once; the others are shown when it runs.
+    const says = editor.connections?.warnings[0] ?? editor.connections?.hints.find((h) => h.early)?.text ?? "";
+    if (says !== warning) {
+      warning = says;
+      if (says && !sim.running) setStatus(says, "warn");
     }
   });
 
-  // ---- Files ----
+  $("#start-note").innerHTML = START_NOTE;
+  $("#start-note").addEventListener("click", (e) => {
+    const act = (e.target as Element).closest<HTMLElement>("button")?.dataset.act;
+    if (act === "examples") files.browseExamples();
+    if (act === "help") showHelp(showError);
+  });
 
-  /** Asks to save unsaved work. Returns false if the student cancels. */
-  const confirmLeave = async (): Promise<boolean> => {
-    if (!editor.dirty) return true;
-    const a = await ask("Save your changes?", `"${editor.name}" has changes that are not saved yet.`, [
-      { id: "save", label: "Save", primary: true },
-      { id: "discard", label: "Don't save" },
-      { id: "cancel", label: "Cancel" },
-    ]);
-    if (a === "save") return save(false);
-    return a === "discard";
-  };
-
-  const save = async (saveAs: boolean): Promise<boolean> => {
-    if (closed) return false;
-    try {
-      const r = await saveProject(editor.project, saveAs ? null : editor.path);
-      if (!r) return false;
-      editor.markSaved(r[0], r[1]);
-      setStatus(`Saved to ${r[0]}`);
-      void loadRecent();
-      return true;
-    } catch (e) {
-      showError(errorText(e));
-      return false;
-    }
-  };
-
-  const open = async (path?: string): Promise<void> => {
-    if (!(await confirmLeave())) return;
-    try {
-      const r = path ? await openRecent(path) : await openProject();
-      if (!r) return;
-      setRunning(false);
-      setClosed(false);
-      editor.load(r.project, r.path, r.name);
-      resetSerial();
-      setStatus(`Opened ${r.path}`);
-      requestAnimationFrame(() => workspace.fit());
-    } catch (e) {
-      showError(errorText(e));
-    }
-    void loadRecent();
-  };
-
-  /** File > Examples: opens a ready-made circuit with its program, as a new unsaved project. */
-  const openExample = async (board: string, id: string): Promise<void> => {
-    if (!(await confirmLeave())) return;
-    try {
-      const r = await exampleOpen(board, id);
-      setRunning(false);
-      setClosed(false);
-      editor.load(r.project, null, r.name);
-      resetSerial();
-      setStatus(`Opened example ${r.name}. Press Simulate (F5), or open the Code tab to read and change its code.`);
-      requestAnimationFrame(() => workspace.fit());
-      if (!esp8266Ready && needsEsp8266Firmware(r.project)) esp8266Ready = await ensureEsp8266Firmware(setStatus);
-    } catch (e) {
-      showError(errorText(e));
-    }
-  };
-
-  const blank = (): ReturnType<typeof newProject> => newProject(prefs.breadboard);
-
-  /** After File > Close the work area is empty until File > New or File > Open. */
-  const setClosed = (on: boolean): void => {
-    closed = on;
-    document.body.classList.toggle("no-project", on);
-  };
-  const fresh = async (closing = false): Promise<void> => {
-    if (!(await confirmLeave())) return;
-    setRunning(false);
-    editor.load(blank(), null, "Untitled");
-    setClosed(closing);
-    resetSerial();
-    setStatus(closing ? "Project closed. Use File > New or File > Open to start again." : "New project.");
-    requestAnimationFrame(() => workspace.fit());
-  };
-
+  // The programs wait while nobody is looking.
+  const pause = async (): Promise<void> => sim.pause(document.hidden || (await win.isMinimized().catch(() => false)));
+  document.addEventListener("visibilitychange", () => void pause());
+  void win.onResized(() => void pause());
   void win.onCloseRequested(async (event) => {
     if (!editor.dirty) return;
     event.preventDefault();
-    if (await confirmLeave()) await win.destroy();
+    if (await files.confirmLeave()) await win.destroy();
   });
 
+  // ---- Start ----
 
-  // ---- Export as picture ----
-
-  const exportPicture = async (): Promise<void> => {
-    const f = await askForm(
-      "Export as picture",
-      [
-        {
-          id: "format",
-          label: "Format",
-          type: "select",
-          value: prefs.exportFormat,
-          options: [
-            ["png", "PNG, see-through background"],
-            ["jpg", "JPG, white background"],
-          ],
-        },
-        {
-          id: "dpi",
-          label: "Resolution",
-          type: "select",
-          value: String(prefs.exportDpi),
-          options: [
-            ["300", "300 dpi"],
-            ["400", "400 dpi"],
-            ["500", "500 dpi"],
-            ["600", "600 dpi (sharpest)"],
-          ],
-          hint: "Dots per inch. Higher is sharper when printed, and makes a bigger file.",
-        },
-      ],
-      "Export…",
-    );
-    if (!f) return;
-    const format = f.format === "jpg" ? "jpg" : "png";
-    const dpi = Math.min(600, Math.max(300, Number(f.dpi) || 300));
-    updatePrefs({ exportFormat: format, exportDpi: dpi });
-    const pic = workspace.exportSvg("VSA Simulator");
-    if (!pic) {
-      setStatus("There is nothing to export yet.", true);
-      return;
-    }
-    setStatus("Making the picture…");
-    try {
-      const bytes = await rasterise(pic.svg, pic.width, pic.height, dpi, format);
-      const path = await exportImage(bytes, format, editor.name);
-      setStatus(path ? `Picture saved to ${path}` : "Export cancelled.");
-    } catch (e) {
-      showError(errorText(e));
-    }
-  };
-
-  // ---- Variable DC supply properties ----
-
-  const showSupply = async (id: string): Promise<void> => {
-    const p = editor.part(id);
-    if (!p) return;
-    const f = await askForm(
-      `${editor.label(p)} properties`,
-      [
-        { id: "volts", label: "Voltage", type: "number", value: p.props.volts ?? "5", min: 0, max: 30, step: 0.1, unit: "V", hint: "0 to 30 V. Logic ICs (74xx) and 5 V modules need 5 V." },
-        {
-          id: "current",
-          label: "Current limit",
-          type: "number",
-          value: p.props.current ?? "1",
-          min: 0.01,
-          max: 5,
-          step: 0.01,
-          unit: "A",
-          hint: "0.01 to 5 A. Above this the supply holds the current and the CC light comes on.",
-        },
-      ],
-      "Apply",
-    );
-    if (!f) return;
-    const clamp = (x: unknown, lo: number, hi: number, d: number): string => {
-      const n = Number(x);
-      return String(Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d);
-    };
-    editor.setProps(id, { volts: clamp(f.volts, 0, 30, 5), current: clamp(f.current, 0.01, 5, 1) });
-    setStatus(`${editor.label(p)} set to ${clamp(f.volts, 0, 30, 5)} V, limit ${clamp(f.current, 0.01, 5, 1)} A.`);
-  };
-
-  // ---- Preferences window ----
-
-  const showPrefs = async (): Promise<void> => {
-    const f = await askForm(
-      "Preferences",
-      [
-        { id: "alignToGrid", label: "Align to grid", type: "check", value: prefs.alignToGrid, hint: "Parts snap to the 0.1 inch grid and into breadboard holes." },
-        { id: "curvyWires", label: "Curvy wires", type: "check", value: prefs.curvyWires, hint: "New wires are drawn as smooth curves instead of straight lines." },
-        { id: "showGrid", label: "Show grid", type: "check", value: prefs.showGrid },
-        { id: "buzzerSound", label: "Buzzer sound", type: "check", value: prefs.buzzerSound },
-        {
-          id: "breadboard",
-          label: "Breadboard for new projects",
-          type: "select",
-          value: prefs.breadboard,
-          options: BREADBOARDS.map(([k, n]) => [k, n]),
-        },
-      ],
-      "Save",
-    );
-    if (!f) return;
-    const wasAligned = prefs.alignToGrid;
-    const bb = BREADBOARDS.find(([k]) => k === f.breadboard)?.[0] ?? prefs.breadboard;
-    updatePrefs({
-      curvyWires: f.curvyWires === true,
-      showGrid: f.showGrid === true,
-      buzzerSound: f.buzzerSound === true,
-      breadboard: bb,
-    });
-    const align = f.alignToGrid === true;
-    if (align !== wasAligned) setAlign(align);
-    else setStatus("Preferences saved.");
-  };
-
-  // ---- Recent projects ----
-
-  let recent: RecentFile[] = [];
-  const loadRecent = async (): Promise<void> => {
-    try {
-      recent = await recentFiles();
-    } catch {
-      recent = [];
-    }
-  };
-  const folderOf = (path: string): string => {
-    const parts = path.split(/[\\/]/);
-    return parts.length > 1 ? (parts[parts.length - 2] ?? "") : "";
-  };
-  let examples: ExampleBoard[] = [];
-  exampleCatalog()
-    .then((list) => {
-      examples = list;
-    })
-    .catch(() => {
-      examples = [];
-    });
-  const exampleItems = (): MenuItem[] =>
-    examples.map(
-      (b): MenuItem => ({
-        label: b.name,
-        submenu: () => b.items.map((i): MenuItem => ({ label: i.title, action: () => void openExample(b.id, i.id) })),
-      }),
-    );
-  const recentItems = (): MenuItem[] => [
-    ...recent.map((r, i): MenuItem => ({ label: `${i + 1}  ${r.name}`, shortcut: folderOf(r.path), action: () => void open(r.path) })),
-    "-",
-    {
-      label: "Clear recent list",
-      action: () => {
-        recent = [];
-        clearRecent().catch((e) => showError(errorText(e)));
-      },
-    },
-  ];
-
-  // ---- Programs that change on disk ----
-
-
-  // ---- Pause while nobody is looking ----
-
-  const syncPause = async (): Promise<void> => {
-    let hidden = document.hidden;
-    try {
-      hidden = hidden || (await win.isMinimized());
-    } catch {
-      // Keep the page's own idea of being hidden.
-    }
-    if (programMode) runPause(hidden).catch(() => undefined);
-  };
-  document.addEventListener("visibilitychange", () => void syncPause());
-  void win.onResized(() => void syncPause());
-
-  // ---- Menus ----
-
-  const hasPart = (): boolean => selectedPart() !== null;
-  const hasWire = (): boolean => selectedWire() !== null;
-  const wireColorItems = (): MenuItem[] =>
-    WIRE_COLORS.map(([n, c]) => ({
-      label: n,
-      color: c,
-      checked: () => {
-        const id = selectedWire();
-        return id ? editor.wire(id)?.color === c : workspace.wireColor === c;
-      },
-      action: () => setWireColor(c),
-    }));
-  const rotateItems = (): MenuItem[] => [
-    { label: "Rotate 45° clockwise", shortcut: "Ctrl+Alt+R", enabled: hasPart, action: () => rotate(45) },
-    { label: "Rotate 90° clockwise", shortcut: "Ctrl+R", enabled: hasPart, action: () => rotate(90) },
-    { label: "Rotate 180°", enabled: hasPart, action: () => rotate(180) },
-    { label: "Rotate 90° anticlockwise", shortcut: "Ctrl+Shift+R", enabled: hasPart, action: () => rotate(-90) },
-    { label: "Rotate 45° anticlockwise", enabled: hasPart, action: () => rotate(-45) },
-    { label: "Set angle…", enabled: hasPart, action: () => void setAngle() },
-  ];
-  const partItems = (): MenuItem[] => [
-    ...(runsCode(editor.part(selectedPart() ?? "")?.kind ?? "")
-      ? ([{ label: "Write its code…", action: () => editCode(selectedPart() ?? "") }, "-"] as MenuItem[])
-      : []),
-    ...rotateItems(),
-    "-",
-    { label: "Flip horizontal", enabled: hasPart, action: () => flip("h") },
-    { label: "Flip vertical", enabled: hasPart, action: () => flip("v") },
-    "-",
-    { label: "Bring to front", enabled: hasPart, action: () => editor.reorderPart(selectedPart() ?? "", true) },
-    { label: "Send to back", enabled: hasPart, action: () => editor.reorderPart(selectedPart() ?? "", false) },
-    "-",
-    { label: "Duplicate", shortcut: "Ctrl+D", enabled: hasPart, action: duplicate },
-    { label: "Delete", shortcut: "Del", enabled: hasPart, action: deleteSelected },
-  ];
-  const wireItems = (): MenuItem[] => {
-    const id = selectedWire();
-    const w = id ? editor.wire(id) : undefined;
-    return [
-      { label: "Wire colour", submenu: wireColorItems },
-      "-",
-      { label: "Straight", enabled: hasWire, checked: () => w?.curved === false, action: () => w && editor.setWireCurved(w.id, false) },
-      { label: "Curved", enabled: hasWire, checked: () => w?.curved === true, action: () => w && editor.setWireCurved(w.id, true) },
-      { label: "Remove all bends", enabled: () => (w?.points.length ?? 0) > 0, action: () => w && editor.setWirePoints(w.id, []) },
-      "-",
-      {
-        label: "New wires are curved",
-        checked: () => workspace.curvyWires,
-        action: () => {
-          updatePrefs({ curvyWires: !workspace.curvyWires });
-          setStatus(workspace.curvyWires ? "New wires will be curved." : "New wires will be straight.");
-        },
-      },
-      "-",
-      { label: "Delete wire", shortcut: "Del", enabled: hasWire, action: deleteSelected },
-    ];
-  };
-  /** The breadboard that Delete breadboard and the size menu work on: the
-   *  selected one, or the only one. */
-  const targetBoard = (): string | null => {
-    const sel = editor.selection;
-    if (sel?.type === "breadboard") return sel.id;
-    return editor.project.breadboards.length === 1 ? (editor.project.breadboards[0]?.id ?? null) : null;
-  };
-  const removeBreadboard = (): void => {
-    const id = targetBoard();
-    const what = id ? editor.deleteBreadboard(id) : null;
-    if (what) setStatus(`${what} deleted. Its wires went too; the parts stayed. Ctrl+Z brings it back.`);
-  };
-  const breadboardItems = (): MenuItem[] => [
-    ...BREADBOARDS.filter(([k]) => k !== "none").map(
-      ([k, n]): MenuItem => ({
-        label: n,
-        checked: () => editor.breadboard(targetBoard() ?? "")?.kind === k,
-        enabled: () => !closed && (targetBoard() !== null || editor.project.breadboards.length === 0),
-        action: () => editor.setBreadboard(k),
-      }),
-    ),
-  ];
-  const viewItems = (): MenuItem[] => [
-    { label: "Breadboard view", shortcut: "Ctrl+1", checked: () => $("#tab-bb").classList.contains("active"), action: () => showTab(false) },
-    { label: "Code view", checked: () => $("#tab-code").classList.contains("active"), action: () => showTab(true) },
-    "-",
-    { label: "Zoom in", shortcut: "Ctrl++", action: () => workspace.zoomBy(1.25) },
-    { label: "Zoom out", shortcut: "Ctrl+-", action: () => workspace.zoomBy(0.8) },
-    { label: "Fit in window", shortcut: "Ctrl+0", action: () => workspace.fit() },
-    { label: "Actual size", action: () => workspace.actualSize() },
-    "-",
-    {
-      label: "Show grid",
-      checked: () => !document.body.classList.contains("no-grid"),
-      action: () => updatePrefs({ showGrid: !prefs.showGrid }),
-    },
-    { label: "Breadboard size", submenu: breadboardItems },
-    { label: "Delete breadboard", enabled: () => !closed && targetBoard() !== null, action: removeBreadboard },
-    "-",
-    { label: "Serial Monitor", shortcut: "Ctrl+Shift+M", checked: serialShown, action: () => toggleSerial() },
-    { label: "Parts bin", checked: () => paneShown("parts"), action: () => togglePane("parts") },
-    { label: "Inspector", checked: () => paneShown("inspector"), action: () => togglePane("inspector") },
-    "-",
-    { label: "Presentation mode", shortcut: "F11", checked: presenting, action: () => void togglePresent() },
-  ];
-
-
-  buildMenuBar($("#menubar"), [
-    {
-      label: "File",
-      items: () => [
-        { label: "New", shortcut: "Ctrl+N", action: () => void fresh() },
-        { label: "Open…", shortcut: "Ctrl+O", action: () => void open() },
-        { label: "Recent", enabled: () => recent.length > 0, submenu: recentItems },
-        { label: "Examples", enabled: () => examples.length > 0, submenu: exampleItems },
-        { label: "Close", shortcut: "Ctrl+W", action: () => void fresh(true) },
-        "-",
-        { label: "Save", shortcut: "Ctrl+S", action: () => void save(false) },
-        { label: "Save as…", shortcut: "Ctrl+Shift+S", action: () => void save(true) },
-        "-",
-        { label: "Export as picture (PNG/JPG)…", shortcut: "Ctrl+E", action: () => void exportPicture() },
-        {
-          label: "ESP8266 MicroPython firmware…",
-          action: () =>
-            void showFirmware(false, setStatus).then((ok) => {
-              if (ok) esp8266Ready = true;
-            }),
-        },
-        "-",
-        { label: "Preferences…", shortcut: "Ctrl+,", action: () => void showPrefs() },
-        "-",
-        { label: "Exit", shortcut: "Alt+F4", action: () => void win.close() },
-      ],
-    },
-    {
-      label: "Edit",
-      items: () => [
-        { label: "Undo", shortcut: "Ctrl+Z", enabled: () => editor.canUndo, action: () => editor.undo() },
-        { label: "Redo", shortcut: "Ctrl+Y", enabled: () => editor.canRedo, action: () => editor.redo() },
-        "-",
-        { label: "Duplicate", shortcut: "Ctrl+D", enabled: hasPart, action: duplicate },
-        { label: "Delete", shortcut: "Del", enabled: () => editor.selection !== null, action: deleteSelected },
-        { label: "Delete breadboard", enabled: () => !closed && targetBoard() !== null, action: removeBreadboard },
-        "-",
-        { label: "Select none", shortcut: "Esc", enabled: () => editor.selection !== null, action: () => editor.select(null) },
-        "-",
-        { label: "Align to grid", checked: () => prefs.alignToGrid, action: () => setAlign(!prefs.alignToGrid) },
-      ],
-    },
-    { label: "Part", items: partItems },
-    { label: "Wire", items: wireItems },
-    { label: "View", items: viewItems },
-    {
-      label: "Simulate",
-      items: () => [
-        {
-          label: running ? "Stop simulation" : "Start simulation",
-          shortcut: running ? "Esc" : "F5",
-          enabled: () => running || simBlocker() === null,
-          action: () => setRunning(!running),
-        },
-        { label: "Reset burnt parts", enabled: () => running && burnt.size > 0, action: () => setRunning(true) },
-        "-",
-        { label: "Check the code for mistakes", enabled: () => !building, action: () => void checkCode() },
-        "-",
-        { label: "Buzzer sound", checked: () => soundOn, action: () => updatePrefs({ buzzerSound: !soundOn }) },
-      ],
-    },
-    {
-      label: "Help",
-      items: () => [
-        { label: "User Guide", shortcut: "F1", action: () => showHelp(showError) },
-        { label: "Keyboard and mouse…", action: showShortcuts },
-        "-",
-        { label: "About VSA Simulator", action: () => void showAbout(showError) },
-      ],
-    },
-  ]);
-
-  contextMenu = (x, y) => {
-    const sel = editor.selection;
-    if (sel?.type === "part") showContextMenu(partItems(), x, y);
-    else if (sel?.type === "wire") showContextMenu(wireItems(), x, y);
-    else if (sel?.type === "breadboard")
-      showContextMenu([...breadboardItems(), "-", { label: "Delete breadboard", shortcut: "Del", action: removeBreadboard }], x, y);
-    else showContextMenu(viewItems(), x, y);
-  };
-
-  // ---- Buttons and keys ----
-
-  $("#tab-bb").addEventListener("click", () => showTab(false));
-  $("#tab-code").addEventListener("click", () => showTab(true));
-  $("#tb-rot-left").addEventListener("click", () => rotate(-90));
-  $("#tb-rot-right").addEventListener("click", () => rotate(90));
-  $("#tb-flip-h").addEventListener("click", () => flip("h"));
-  $("#tb-flip-v").addEventListener("click", () => flip("v"));
-  $("#tb-delete").addEventListener("click", deleteSelected);
-  $("#btn-sim").addEventListener("click", () => setRunning(!running));
-  $("#build-stop").addEventListener("click", () => void compileCancel());
-  $("#tb-zoom-in").addEventListener("click", () => workspace.zoomBy(1.25));
-  $("#tb-zoom-out").addEventListener("click", () => workspace.zoomBy(0.8));
-  $("#tb-fit").addEventListener("click", () => workspace.fit());
-  $("#tb-actual").addEventListener("click", () => workspace.actualSize());
-  $("#btn-serial-close").addEventListener("click", () => toggleSerial(false));
-  $("#btn-serial-clear").addEventListener("click", () => {
-    if (running && programMode) {
-      serialBody.textContent = "";
-      serialFresh = false;
-    } else resetSerial();
-  });
-  $("#btn-parts-close").addEventListener("click", () => togglePane("parts", false));
-  $("#btn-inspector-close").addEventListener("click", () => togglePane("inspector", false));
-  $("#btn-serial-open").addEventListener("click", () => toggleSerial(true));
-
-  document.addEventListener("keydown", (e) => {
-    const t = e.target as HTMLElement;
-    // Esc stops the simulation, even while typing in the Serial Monitor.
-    if (e.key === "Escape" && running && !menuOpen() && !document.querySelector("dialog[open]") && !workspace.cancelWire()) {
-      setRunning(false);
-      e.preventDefault();
-      return;
-    }
-    if (e.key === "F1" && !document.querySelector("dialog[open]")) {
-      showHelp(showError);
-      e.preventDefault();
-      return;
-    }
-    if (e.key === "F11" && !document.querySelector("dialog[open]")) {
-      void togglePresent();
-      e.preventDefault();
-      return;
-    }
-    if (t.tagName === "INPUT" || t.tagName === "SELECT" || menuOpen() || document.querySelector("dialog[open]")) return;
-    const ctrl = e.ctrlKey || e.metaKey;
-    const k = e.key.toLowerCase();
-    // In the code editor, typing keys belong to the editor; only file and run keys work.
-    if (t.closest(".cm-editor") && !(k === "f5" || (ctrl && ["s", "o", "n", "w", "e", ",", "r"].includes(k) && !e.shiftKey && !e.altKey) || (ctrl && e.shiftKey && k === "m"))) return;
-    if (ctrl && k === "z" && !e.shiftKey) editor.undo();
-    else if (ctrl && (k === "y" || (k === "z" && e.shiftKey))) editor.redo();
-    else if (ctrl && k === "s") void save(e.shiftKey);
-    else if (ctrl && k === "o") void open();
-    else if (ctrl && k === "n") void fresh();
-    else if (ctrl && k === "w") void fresh(true);
-    else if (ctrl && k === "e") void exportPicture();
-    else if (ctrl && k === ",") void showPrefs();
-    else if (ctrl && k === "d") duplicate();
-    else if (ctrl && e.shiftKey && k === "m") toggleSerial();
-    else if (ctrl && (k === "=" || k === "+")) workspace.zoomBy(1.25);
-    else if (ctrl && k === "-") workspace.zoomBy(0.8);
-    else if (ctrl && k === "0") workspace.fit();
-    else if (ctrl && k === "1") workspace.actualSize();
-    else if (ctrl && !e.altKey && !e.shiftKey && k === "r" && !$("#code-view").hidden) void checkCode();
-    else if (ctrl && e.altKey && k === "r") rotate(45);
-    else if (ctrl && e.shiftKey && k === "r") rotate(-90);
-    else if (!e.altKey && k === "r") rotate(90);
-    else if (!ctrl && (k === "delete" || k === "backspace")) deleteSelected();
-    else if (k === "f5") setRunning(!running && !building);
-    else if (k === "escape" && presenting() && !workspace.cancelWire()) void togglePresent();
-    else if (k === "escape") {
-      if (!workspace.cancelWire()) editor.select(null);
-      setStatus("Ready");
-    } else return;
-    e.preventDefault();
-  });
-  document.addEventListener("contextmenu", (e) => e.preventDefault());
-
-  try {
-    const info = await getAppInfo();
-    $("#status-version").textContent = `Version ${info.version}`;
-  } catch (e) {
-    showError(errorText(e));
-  }
-  void loadRecent();
-  try {
-    prefs = await getPrefs();
-  } catch (e) {
-    showError(errorText(e));
-  }
-  applyPrefs();
-  if (!editor.dirty && editor.project.parts.length === 0) editor.load(blank(), null, "Untitled");
-  editor.notify();
-  await syncBreadboard();
-  inspector.update();
+  getAppInfo()
+    .then((info) => ($("#status-version").textContent = `${info.organisation} | v${info.version}`))
+    .catch(showError);
+  await prefs.load();
+  editor.load(files.blank(), null, "Untitled");
   workspace.fit();
   setStatus("Ready. Drag parts from the Parts bin onto the breadboard, then press Simulate.");
-  // Started by double-clicking a project file: open it.
-  try {
-    const r = await startupProject();
-    if (r) {
-      setClosed(false);
-      editor.load(r.project, r.path, r.name);
-      resetSerial();
-      setStatus(`Opened ${r.path}`);
-      requestAnimationFrame(() => workspace.fit());
-      void loadRecent();
-    }
-  } catch (e) {
-    showError(errorText(e));
-  }
+  await files.openStartup();
 }
 
 main().catch((e: unknown) => {

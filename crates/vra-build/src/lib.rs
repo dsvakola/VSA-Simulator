@@ -9,8 +9,10 @@ pub mod asm51;
 pub mod avr;
 pub mod bundle;
 pub mod diag;
+mod diag51;
 pub mod espimage;
 pub mod mcs51;
+mod plain;
 pub mod sketch;
 
 pub use avr::{build, Build, BuildError, Options, Stage, Target};

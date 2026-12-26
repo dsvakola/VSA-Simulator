@@ -221,7 +221,11 @@ pub struct CodeMessage {
     /// Line and column in the code (from 1); 0 if the message has no place in it.
     line: u32,
     column: u32,
+    /// In plain words.
     message: String,
+    /// The compiler's own words, if they are different.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -252,6 +256,7 @@ fn messages(d: Vec<vra_build::Diagnostic>) -> Vec<CodeMessage> {
             line: d.line,
             column: d.column,
             message: d.message,
+            detail: d.detail,
         })
         .collect()
 }
@@ -278,6 +283,7 @@ fn radio_note(family: Family, code: &str, mut m: Vec<CodeMessage>) -> Vec<CodeMe
                 line: n as u32 + 1,
                 column: 1,
                 message: "Wi-Fi and Bluetooth are not simulated. The program builds, but it stops where it starts Wi-Fi or Bluetooth. Test that part on a real board.".into(),
+                detail: None,
             });
             break;
         }

@@ -32,6 +32,9 @@ export function toWorldPoint(p: PlacedPart, def: PartDef, x: number, y: number):
   return { x: p.x + cx + round3(dx * c - dy * s), y: p.y + cy + round3(dx * s + dy * c) };
 }
 
+/** The centre of a placed part: the point it turns about. */
+export const partCentre = (p: PlacedPart, def: PartDef): Point => ({ x: p.x + def.width / 2, y: p.y + def.height / 2 });
+
 /** The opposite of toWorldPoint: a workspace point in the part's own coordinates. */
 export function toLocalPoint(p: PlacedPart, def: PartDef, x: number, y: number): Point {
   const cx = def.width / 2;

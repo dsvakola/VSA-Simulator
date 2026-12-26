@@ -7,6 +7,7 @@ pub mod catalogue;
 pub mod esp32;
 pub mod esp8266;
 pub mod examples;
+pub mod hints;
 pub mod i2c;
 pub mod mcs51;
 pub mod pins;

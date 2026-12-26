@@ -327,6 +327,9 @@ pub struct BreadboardPlacement {
     pub kind: BreadboardKind,
     pub x: f32,
     pub y: f32,
+    /// Kept in place: the student locked it, so it cannot be dragged.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub locked: bool,
 }
 
 /// Id of the first breadboard. Its holes keep their plain names (`a12`), as
@@ -474,12 +477,14 @@ mod tests {
                 kind: BreadboardKind::Half,
                 x: 0.0,
                 y: 0.0,
+                locked: false,
             },
             BreadboardPlacement {
                 id: "bb2".into(),
                 kind: BreadboardKind::Mini,
                 x: 400.0,
                 y: 0.0,
+                locked: false,
             },
         ];
         let all = Breadboards::new(&placed);

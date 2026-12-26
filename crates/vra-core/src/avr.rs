@@ -1834,14 +1834,14 @@ impl Avr {
             }
         };
         let flags = d[EIFR] & d[EIMSK];
-        for k in 0..mcu.ints.len() {
+        for (k, &v) in mcu.vec.int.iter().enumerate().take(mcu.ints.len()) {
             if flags & (1 << k) != 0 {
-                want(mcu.vec.int[k], Some((EIFR, 1 << k)));
+                want(v, Some((EIFR, 1 << k)));
             }
         }
-        for p in 0..3 {
+        for (p, &v) in mcu.vec.pcint.iter().enumerate() {
             if d[PCIFR] & (1 << p) != 0 && d[PCICR] & (1 << p) != 0 {
-                want(mcu.vec.pcint[p], Some((PCIFR, 1 << p)));
+                want(v, Some((PCIFR, 1 << p)));
             }
         }
         for &t in mcu.timers {

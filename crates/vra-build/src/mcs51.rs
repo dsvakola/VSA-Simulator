@@ -7,7 +7,8 @@
 
 use crate::asm51;
 use crate::avr::{io_err, run_env, Build, BuildError};
-use crate::diag::{Diagnostic, Severity};
+use crate::diag::{add_layout_mistakes, Diagnostic, Severity};
+use crate::diag51::{one_equals, parse};
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::fs;
@@ -77,15 +78,10 @@ pub fn build(o: &Options51) -> Result<Build, BuildError> {
             let a = asm51::assemble(o.code).map_err(BuildError::Code)?;
             let flash = a.size();
             if flash > o.chip.flash {
-                return Err(BuildError::Code(vec![Diagnostic {
-                    severity: Severity::Error,
-                    line: 0,
-                    column: 0,
-                    message: format!(
-                        "The program needs {flash} bytes of flash, but the {} has {}.",
-                        o.chip.name, o.chip.flash
-                    ),
-                }]));
+                return Err(BuildError::Code(vec![Diagnostic::error(format!(
+                    "The program needs {flash} bytes of flash, but the {} has {}.",
+                    o.chip.name, o.chip.flash
+                ))]));
             }
             Ok(Build {
                 hex: a.hex(),
@@ -171,31 +167,23 @@ fn build_c(o: &Options51) -> Result<Build, BuildError> {
     }
     let env = [("COMPILER_PATH", compiler_path), ("PATH", path)];
     let (ok, out) = run_env(&exe, &args, o.work, &env, o.cancel)?;
-    let mut d = parse(&out);
+    let mut d = parse(&out, o.code);
     if !ok || d.iter().any(|d| d.severity == Severity::Error) {
         if !d.iter().any(|d| d.severity == Severity::Error) {
-            d.push(Diagnostic {
-                severity: Severity::Error,
-                line: 0,
-                column: 0,
-                message: first_line(&out),
-            });
+            d.push(Diagnostic::error(first_line(&out)));
         }
         return Err(BuildError::Code(d));
     }
+    one_equals(&mut d, o.code);
+    add_layout_mistakes(&mut d, o.code);
     let hex = fs::read_to_string(o.work.join("main.ihx"))
         .map_err(|e| BuildError::Tool(format!("The compiler made no program: {e}")))?;
     let flash = hex_size(&hex);
     if flash > o.chip.flash {
-        return Err(BuildError::Code(vec![Diagnostic {
-            severity: Severity::Error,
-            line: 0,
-            column: 0,
-            message: format!(
-                "The program needs {flash} bytes of flash, but the {} has {}.",
-                o.chip.name, o.chip.flash
-            ),
-        }]));
+        return Err(BuildError::Code(vec![Diagnostic::error(format!(
+            "The program needs {flash} bytes of flash, but the {} has {}.",
+            o.chip.name, o.chip.flash
+        ))]));
     }
     let ram = fs::read_to_string(o.work.join("main.mem"))
         .ok()
@@ -235,100 +223,6 @@ fn stack_start(mem: &str) -> Option<u32> {
     let l = mem.lines().find(|l| l.starts_with("Stack starts at:"))?;
     let h = l.split("0x").nth(1)?;
     u32::from_str_radix(&h[..2.min(h.len())], 16).ok()
-}
-
-/// Reads SDCC's and the linker's messages.
-pub fn parse(out: &str) -> Vec<Diagnostic> {
-    let mut v = Vec::new();
-    for l in out.lines() {
-        let l = l.trim();
-        if let Some(rest) = l.strip_prefix("main.c:") {
-            let (num, msg) = rest.split_once(':').unwrap_or((rest, ""));
-            let line: u32 = num.trim().parse().unwrap_or(0);
-            let mut msg = msg.trim();
-            // The preprocessor writes "line:column: error: text".
-            let mut column = 1;
-            if let Some((c, m)) = msg.split_once(':') {
-                if let Ok(c) = c.trim().parse::<u32>() {
-                    column = c;
-                    msg = m.trim();
-                }
-            }
-            let msg = msg.strip_prefix("fatal ").unwrap_or(msg);
-            if let Some(s) = msg.strip_prefix("syntax error:") {
-                // "token -> 'P1' ; column 4"
-                let tok = s.split('\'').nth(1).unwrap_or("");
-                let col = s
-                    .rsplit("column")
-                    .next()
-                    .and_then(|c| c.trim().parse().ok())
-                    .unwrap_or(1);
-                v.push(Diagnostic {
-                    severity: Severity::Error,
-                    line,
-                    column: col,
-                    message: format!(
-                        "Syntax error at '{tok}'. Check this line and the line before it (a ; or a bracket may be missing)."
-                    ),
-                });
-            } else if let Some(m) = msg.strip_prefix("error") {
-                v.push(Diagnostic {
-                    severity: Severity::Error,
-                    line,
-                    column,
-                    message: strip_number(m),
-                });
-            } else if let Some(m) = msg.strip_prefix("warning") {
-                let m = strip_number(m);
-                // Warnings about SDCC's own choices are not the student's concern.
-                if m.contains("unreachable code")
-                    || m.contains("conditional flow changed")
-                    || m.contains("should be const")
-                {
-                    continue;
-                }
-                v.push(Diagnostic {
-                    severity: Severity::Warning,
-                    line,
-                    column,
-                    message: m,
-                });
-            }
-        } else if let Some(rest) = l.strip_prefix("?ASlink-Warning-Undefined Global ") {
-            let name = rest.split_whitespace().next().unwrap_or("");
-            let name = name.strip_prefix('_').unwrap_or(name);
-            v.push(Diagnostic {
-                severity: Severity::Error,
-                line: 0,
-                column: 0,
-                message: format!(
-                    "'{name}' is used, but there is no function or variable with that name."
-                ),
-            });
-        } else if l.starts_with("?ASlink-Error") || l.starts_with("?ASlink-Warning-") {
-            v.push(Diagnostic {
-                severity: Severity::Error,
-                line: 0,
-                column: 0,
-                message: l.trim_start_matches('?').to_string(),
-            });
-        } else if l.contains("Insufficient space in data memory") || l.contains("Insufficient") {
-            v.push(Diagnostic {
-                severity: Severity::Error,
-                line: 0,
-                column: 0,
-                message: "The variables do not fit in the chip's RAM. Use fewer or smaller variables, or put tables in flash with 'code'.".into(),
-            });
-        }
-    }
-    v
-}
-
-/// "112: function 'x' implicit declaration" -> "function 'x' implicit declaration"
-fn strip_number(m: &str) -> String {
-    let m = m.trim_start();
-    let m = m.trim_start_matches(|c: char| c.is_ascii_digit());
-    m.trim_start_matches(':').trim().to_string()
 }
 
 /// The 8051 special function registers, for `sbit X = P1^0;`.
@@ -617,16 +511,5 @@ mod tests {
         assert!(s.contains("// sbit X = P1^1; in a comment"));
         assert!(s.contains("\"code bit\""));
         assert!(!s.contains("SMALL"));
-    }
-
-    #[test]
-    fn reads_messages() {
-        let d = parse("main.c:4: syntax error: token -> 'P1' ; column 4\nmain.c:5: warning 112: function 'f' implicit declaration\n?ASlink-Warning-Undefined Global _f referenced by module main\nmain.c:1:10: fatal error: reg5.h: No such file or directory\n");
-        assert_eq!(d.len(), 4);
-        assert_eq!((d[3].line, d[3].column), (1, 10));
-        assert!(d[3].message.starts_with("reg5.h"));
-        assert_eq!((d[0].line, d[0].column), (4, 4));
-        assert_eq!(d[1].severity, Severity::Warning);
-        assert!(d[2].message.contains("'f'"));
     }
 }

@@ -16,10 +16,11 @@
         "title": "VSA Simulator",
         "width": 1280,
         "height": 800,
-        "minWidth": 960,
-        "minHeight": 600,
+        "minWidth": 640,
+        "minHeight": 420,
         "center": true,
-        "visible": true,
+        "create": false,
+        "visible": false,
         "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate,msEdgeTranslate,AutofillServerCommunication --disable-background-networking --disable-component-update --no-pings"
       }
     ],

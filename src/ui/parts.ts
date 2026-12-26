@@ -1,6 +1,7 @@
-// Drawings of every part, in the part's own coordinates (10 units = 0.1 inch).
-// The style is realistic, with soft shading and metal legs. Gradients come
-// from defs.ts. The workspace adds invisible hit circles on the pins.
+// Drawings of every part, in the part's own coordinates (10 units = 0.1 inch),
+// at their real size. The style is flat: a few plain tones for each part, and
+// thick grey legs that end in the holes. The larger shaded surfaces use the
+// gradients in defs.ts. The workspace adds invisible hit circles on the pins.
 import type { PartDef, PinDef, Point, Screen } from "../api";
 import { lcdGlyph } from "./lcdfont";
 
@@ -9,9 +10,17 @@ const FONT = `font-family="Segoe UI, Arial, sans-serif"`;
 
 // ---------- Small building blocks ----------
 
+/** The grey of metal legs, and of the light that falls on them. */
+const METAL = "#8c8c8c";
+const METAL_LIGHT = "#adadad";
+
 /** A straight metal leg from (x, y1) down to (x, y2). */
-const leg = (x: number, y1: number, y2: number, w = 2.4): string =>
-  `<rect x="${x - w / 2}" y="${y1}" width="${w}" height="${y2 - y1}" fill="url(#g-metal-h)"/>`;
+const leg = (x: number, y1: number, y2: number, w = 3): string =>
+  `<rect x="${x - w / 2}" y="${y1}" width="${w}" height="${y2 - y1}" fill="${METAL}"/><rect x="${x - w / 2}" y="${y1}" width="${w * 0.3}" height="${y2 - y1}" fill="${METAL_LIGHT}"/>`;
+
+/** A leg along a path, for legs that are bent. */
+const bentLeg = (d: string, w = 3): string =>
+  `<path d="${d}" fill="none" stroke="${METAL}" stroke-width="${w}" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${METAL_LIGHT}" stroke-width="${w * 0.3}" stroke-linejoin="round" transform="translate(${-w * 0.35} 0)"/>`;
 
 /** One square socket of a black female header. */
 const socket = (x: number, y: number): string =>
@@ -69,128 +78,116 @@ export function ohmsText(v: string): string {
 
 function resistor(props: Record<string, string>): string {
   const [b1, b2, b3] = bands(Number(props.ohms ?? "220"));
+  // Thicker at both ends, where the first and the last band are.
   const body =
-    "M9 5c0-3.4 1.6-4.4 4-4.4h1.2c1.2 0 1.6 1 3 1h5.6c1.4 0 1.8-1 3-1H27c2.4 0 4 1 4 4.4s-1.6 4.4-4 4.4h-1.2c-1.2 0-1.6-1-3-1h-5.6c-1.4 0-1.8 1-3 1H13c-2.4 0-4-1-4-4.4z";
-  // Flat Fritzing-style colours: tan body, four bands, a soft highlight.
+    "M7 5C7 1.4 8.6 0 11 0h2.6c1.7 0 2 1.1 3.7 1.1h5.4c1.7 0 2-1.1 3.7-1.1H29c2.4 0 4 1.4 4 5s-1.6 5-4 5h-2.6c-1.7 0-2-1.1-3.7-1.1h-5.4c-1.7 0-2 1.1-3.7 1.1H11C8.6 10 7 8.6 7 5z";
+  const band = (x: number, c: string): string => `<rect x="${x}" y="0" width="2.7" height="10" fill="${c}"/>`;
   return `<clipPath id="clip-res"><path d="${body}"/></clipPath>
-    <path d="${body}" fill="#e3c792"/>
-    <g clip-path="url(#clip-res)">
-      <rect x="12.2" y="0" width="2.4" height="10" fill="${b1}"/><rect x="16.4" y="0" width="2.4" height="10" fill="${b2}"/>
-      <rect x="20.6" y="0" width="2.4" height="10" fill="${b3}"/><rect x="25.8" y="0" width="2.4" height="10" fill="#c9a227"/>
-      <rect x="9" y="1.6" width="22" height="1.6" fill="#ffffff" opacity="0.35"/>
-      <rect x="9" y="7.4" width="22" height="2.4" fill="#000000" opacity="0.12"/>
-    </g>
-    <path d="${body}" fill="none" stroke="#b08c55" stroke-width="0.35"/>`;
+    <path d="${body}" fill="#dfc08a"/>
+    <g clip-path="url(#clip-res)">${band(10.2, b1 ?? "#000")}${band(16.2, b2 ?? "#000")}${band(20.5, b3 ?? "#000")}${band(27.2, "#b8901f")}
+      <rect x="7" y="1.7" width="26" height="1.7" fill="#fff" opacity="0.38"/><rect x="7" y="7.8" width="26" height="2.2" fill="#000" opacity="0.14"/></g>`;
 }
 
 // ---------- LED ----------
 
-function led(props: Record<string, string>): string {
-  const c = LED_COLORS[props.color ?? "red"] ?? "#e8262b";
-  // Fritzing style: a dome showing the anvil and post inside, on an even rim.
-  // A light opaque layer under the coloured dome hides the breadboard behind
-  // it; the colour on top is 80% opaque, so the LED still looks like glass.
-  return `<path d="${LED_DOME}" fill="#f4f1ee"/><path d="${LED_DOME}" fill="${c}" fill-opacity="0.8"/>
-    <path d="M12 25V17.6l3-1.4V25z" fill="#000" opacity="0.22"/><path d="M7.2 25V18.4h1.6V25z" fill="#000" opacity="0.18"/>
-    <path d="M8.8 18.4l3.2-0.8" stroke="#000" stroke-opacity="0.2" stroke-width="0.5"/>
-    <path d="M4.6 23V11.4a5.4 5.4 0 0 1 3-4.9" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1.4" fill="none" stroke-linecap="round"/>
-    <path d="${LED_DOME}" fill="url(#g-dome)" opacity="0.55"/>
-    <path d="M1.8 24h16.4v3.2H1.8z" fill="${c}"/><path d="M1.8 24h16.4v3.2H1.8z" fill="#000" opacity="0.14"/>
-    <path d="M1.8 24h16.4v0.9H1.8z" fill="#fff" opacity="0.3"/>`;
+/** The dome of a 5 mm LED and the rim below it, centred on x = cx. The rim is
+ *  flat on the right, where the short leg (−) is, as on real LEDs. */
+const dome = (cx: number): string => `M${cx - 8.2} 26V8.2a8.2 8.2 0 0 1 16.4 0V26z`;
+const rim = (cx: number): string => `M${cx - 10.4} 26.2q0-1.2 1.2-1.2h18.4v5.4q-9.4 3.4-19.6 0z`;
+const LED_DOME = dome(10);
+
+/** The glass body of an LED in one colour. */
+function ledBody(cx: number, c: string, glass: number): string {
+  // A light layer under the coloured dome hides the breadboard behind it; the
+  // colour on top lets a little through, so the LED looks like glass.
+  return `<path d="${dome(cx)}" fill="#f6f3f0"/><path d="${dome(cx)}" fill="${c}" fill-opacity="${glass}"/>
+    <path d="M${cx + 1.4} 26V15.4l4.8-2.3V26z" fill="#000" opacity="0.2"/><path d="M${cx - 4.6} 26V16h2.8v10z" fill="#000" opacity="0.2"/>
+    <path d="M${cx - 3.2} 16l5-1.4" stroke="#000" stroke-opacity="0.25" stroke-width="0.6"/>
+    <path d="M${cx + 8.2} 26V8.2a8.2 8.2 0 0 0-3.4-6.6c1 2 1.5 4 1.5 6.6V26z" fill="#000" opacity="0.13"/>
+    <path d="M${cx - 5.5} 21V9.6a6 6 0 0 1 2.6-4.9" stroke="#fff" stroke-opacity="0.7" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    <path d="${rim(cx)}" fill="${c}"/><path d="M${cx - 10.4} 28v2.4q10.2 3.4 19.6 0V28q-9.4 3-19.6 0z" fill="#000" opacity="0.2"/>
+    <path d="M${cx - 9.6} 25.9h18.8" stroke="#fff" stroke-opacity="0.45" stroke-width="0.9"/>`;
 }
 
-const LED_DOME = "M3.4 25V10.8a6.6 6.6 0 0 1 13.2 0V25z";
-
-/** 5 mm diffused RGB LED dome, centred on x = cx. */
-const RGB_DOME = (cx: number): string => `M${cx - 6.6} 25V10.8a6.6 6.6 0 0 1 13.2 0V25z`;
-
-/** Milky diffused dome with an even rim, as in the single LED. */
-function milkyDome(cx: number): string {
-  const d = RGB_DOME(cx);
-  return `<path d="${d}" fill="#f3f4f6"/><path d="${d}" fill="#e6eaf0" fill-opacity="0.8"/>
-    <path d="M${cx - 5.4} 23V11.4a5.4 5.4 0 0 1 3-4.9" stroke="#ffffff" stroke-opacity="0.8" stroke-width="1.4" fill="none" stroke-linecap="round"/>
-    <path d="${d}" fill="url(#g-dome)" opacity="0.45"/>
-    <path d="M${cx - 8.2} 24h16.4v3.2h-16.4z" fill="#e3e6ea"/><path d="M${cx - 8.2} 24h16.4v3.2h-16.4z" fill="#000" opacity="0.1"/>`;
+function led(props: Record<string, string>): string {
+  return ledBody(10, LED_COLORS[props.color ?? "red"] ?? "#e8262b", 0.82);
 }
 
 /** Common cathode RGB LED: four legs R, K (longest), G, B fanning out from one dome. */
 function rgbLed(): string {
-  const legPath = (from: number, to: number): string =>
-    `<path d="M${from} 27V30L${to} 34V40" fill="none" stroke="#8c8c8c" stroke-width="2.2" stroke-linejoin="round"/><path d="M${from} 27V30L${to} 34V40" fill="none" stroke="#c4c4c4" stroke-width="0.6" transform="translate(-0.4 0)"/>`;
-  const tag = (x: number, c: string): string => `<rect x="${x - 1.6}" y="35.2" width="3.2" height="2.4" rx="0.5" fill="${c}"/>`;
-  return `${legPath(16, 5)}${legPath(18.7, 15)}${legPath(21.3, 25)}${legPath(24, 35)}
+  const fan = (from: number, to: number): string => bentLeg(`M${from} 28V31L${to} 35.5V40`);
+  const tag = (x: number, c: string): string => `<rect x="${x - 2.1}" y="36" width="4.2" height="2" rx="0.6" fill="${c}"/>`;
+  return `${fan(13.4, 5)}${fan(17.8, 15)}${fan(22.2, 25)}${fan(26.6, 35)}
     ${tag(5, "#e8262b")}${tag(15, "#3a3a3a")}${tag(25, "#22b14c")}${tag(35, "#1f6fe0")}
-    ${milkyDome(20)}
-    <rect x="16.4" y="17" width="2.2" height="3" fill="#e8262b" opacity="0.55"/><rect x="18.9" y="17" width="2.2" height="3" fill="#22b14c" opacity="0.55"/><rect x="21.4" y="17" width="2.2" height="3" fill="#1f6fe0" opacity="0.55"/>
-    <path d="M15.6 21h8.8" stroke="#9aa0a8" stroke-width="0.8"/>`;
+    ${ledBody(20, "#e3e7ec", 0.75)}
+    <rect x="15.4" y="17" width="2.8" height="3.6" fill="#e8262b" opacity="0.6"/><rect x="18.6" y="17" width="2.8" height="3.6" fill="#22b14c" opacity="0.6"/><rect x="21.8" y="17" width="2.8" height="3.6" fill="#1f6fe0" opacity="0.6"/>`;
 }
 
 /** Two-leg colour-changing RGB LED: looks like a plain milky LED. */
 function rgbLed2(): string {
-  return `${milkyDome(10)}
-    <rect x="7" y="17" width="6" height="3.2" rx="0.6" fill="url(#g-rainbow)" opacity="0.75"/>
-    <path d="M12 25V20.4l3-1.4V25z" fill="#000" opacity="0.15"/>`;
+  return `${ledBody(10, "#e3e7ec", 0.75)}<rect x="6.4" y="16.6" width="7.2" height="3.8" rx="0.6" fill="url(#g-rainbow)" opacity="0.75"/>`;
 }
 
 // ---------- Small parts ----------
 
 function diode(): string {
-  return `<rect x="10" y="1.6" width="20" height="6.8" rx="1.6" fill="url(#g-black)"/>
-    <rect x="24.5" y="1.6" width="2.6" height="6.8" fill="#cfd3d6"/><rect x="10" y="1.6" width="20" height="6.8" rx="1.6" fill="url(#g-shade-v)" opacity="0.6"/>`;
+  return `<rect x="9" y="0.8" width="22" height="8.4" rx="1.4" fill="#1f2022"/><rect x="25" y="0.8" width="3.2" height="8.4" fill="#c9cccf"/>
+    <rect x="9" y="2" width="22" height="1.5" fill="#fff" opacity="0.2"/><path d="M9 7.2h22v.6q0 1.4-1.4 1.4H10.4Q9 9.2 9 7.8z" fill="#000" opacity="0.3"/>`;
 }
 
 function ldr(): string {
-  let zig = "M5.2 4.4";
-  for (let i = 0; i < 4; i++) zig += ` h9.6 v1.4 h-9.6 v1.4`;
-  return `<circle cx="10" cy="10" r="9.2" fill="url(#g-ldr)" stroke="#a87a3a" stroke-width="0.5"/>
-    <path d="${zig}" fill="none" stroke="#b5321e" stroke-width="0.9"/>
-    <circle cx="10" cy="10" r="9.2" fill="url(#g-dome)" opacity="0.6"/>`;
+  // The light-sensitive track winds over the disc.
+  return `<circle cx="10" cy="10" r="9.6" fill="#a5722f"/><circle cx="10" cy="10" r="8.5" fill="#edc88b"/>
+    <path d="M4.8 5.2h9.8v2.4H5.4V10h9.2v2.4H5.4v2.4h9.8" fill="none" stroke="#b3331d" stroke-width="1.3"/>
+    <path d="M4.2 6.6a6.8 6.8 0 0 1 3-3.4" stroke="#fff" stroke-opacity="0.7" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
 }
 
 function capacitor(): string {
-  return `<rect x="1.5" y="0" width="17" height="23" rx="3" fill="#2346a8"/>
-    <rect x="13" y="0" width="5.5" height="23" rx="2" fill="#c9d6ef"/>${text(14.6, 13, "−", 5, "#2346a8", 'font-weight="700"')}
-    <rect x="1.5" y="0" width="17" height="23" rx="3" fill="url(#g-gloss)"/><ellipse cx="10" cy="1.5" rx="8" ry="1.3" fill="#9aa9c9"/>`;
+  // A can standing upright. The pale stripe marks the − leg.
+  return `<path d="M1-10v31q9 4.6 18 0v-31z" fill="#27357a"/><path d="M13.4-10v32.6q3-.4 5.6-1.6v-31z" fill="#c8cfe6"/>
+    ${[-3, 5, 13].map((y) => `<rect x="14.9" y="${y}" width="2.8" height="1.3" fill="#27357a"/>`).join("")}
+    <path d="M3-8.6v29.4q1 .5 2 .8V-8z" fill="#fff" opacity="0.28"/><path d="M1 17.6v3.4q9 4.6 18 0v-3.4q-9 4.4-18 0z" fill="#000" opacity="0.25"/>
+    <ellipse cx="10" cy="-10" rx="9" ry="3.6" fill="#27357a"/><ellipse cx="10" cy="-10" rx="7.4" ry="2.8" fill="#b9bdc2"/><path d="M4.8-10h10.4M10-12.2v4.4" stroke="#8d9297" stroke-width="0.6"/>`;
 }
 
 function potentiometer(props: Record<string, string>): string {
   const pos = Math.min(100, Math.max(0, Number(props.position ?? "50")));
   const angle = -135 + (270 * pos) / 100;
+  let ticks = "";
+  for (let i = 0; i <= 10; i++) ticks += `<path d="M20 2.7v2" stroke="#e9eef6" stroke-width="0.8" transform="rotate(${-135 + 27 * i} 20 17)"/>`;
   return `${leg(10, 30, 40)}${leg(20, 30, 40)}${leg(30, 30, 40)}
-    <rect x="1" y="3" width="38" height="29" rx="2.5" fill="#2b62c9"/><rect x="1" y="3" width="38" height="29" rx="2.5" fill="url(#g-shade-v)"/>
-    <circle cx="20" cy="17" r="10.5" fill="url(#g-silver)" stroke="#8a9096" stroke-width="0.5"/>
-    <circle cx="20" cy="17" r="7" fill="url(#g-silver)" stroke="#aab0b5" stroke-width="0.4"/>
-    <rect x="18.8" y="8" width="2.4" height="7" rx="1" fill="#4a4f54" transform="rotate(${angle} 20 17)"/>`;
+    <rect x="0.5" y="0" width="39" height="33" rx="2" fill="#2458b3"/><path d="M0.5 29.5h39V31q0 2-2 2h-35q-2 0-2-2z" fill="#000" opacity="0.22"/>
+    ${ticks}<circle cx="20" cy="17" r="11.2" fill="#17408a"/><circle cx="20" cy="17" r="10" fill="#eceef0"/><circle cx="20" cy="17" r="7.6" fill="#d3d7da"/>
+    <rect x="18.7" y="7.4" width="2.6" height="9" rx="1.2" fill="#d2281e" transform="rotate(${angle} 20 17)"/>`;
 }
 
 /** Classic 4-leg 6 mm tactile switch, legs straddling the channel. */
 function pushButton(): string {
-  return `${leg(10, 6, 14)}${leg(30, 6, 14)}${leg(10, 36, 44)}${leg(30, 36, 44)}
-    <rect x="4" y="7" width="32" height="36" rx="2.5" fill="url(#g-black)"/>
-    <rect x="6" y="9" width="28" height="32" rx="1.5" fill="url(#g-silver)"/>
-    <circle cx="9.5" cy="12.5" r="1.4" fill="#6c7176"/><circle cx="30.5" cy="12.5" r="1.4" fill="#6c7176"/>
-    <circle cx="9.5" cy="37.5" r="1.4" fill="#6c7176"/><circle cx="30.5" cy="37.5" r="1.4" fill="#6c7176"/>
-    <circle cx="20" cy="25" r="9.5" fill="#1f2022"/><circle cx="20" cy="25" r="8.2" fill="url(#g-cap-top)"/>
-    <ellipse cx="17.5" cy="21.5" rx="3.6" ry="2" fill="#ffffff" opacity="0.18"/>`;
+  const rivet = (x: number, y: number): string => `<circle cx="${x}" cy="${y}" r="1.9" fill="#2b2b2b"/>`;
+  return `${leg(10, 8.5, 14, 4)}${leg(30, 8.5, 14, 4)}${leg(10, 36, 41.5, 4)}${leg(30, 36, 41.5, 4)}
+    <rect x="6" y="11.5" width="28" height="27" rx="1.4" fill="#767a7d"/><rect x="7" y="12.4" width="26" height="25" rx="1" fill="#a4a8ab"/>
+    ${rivet(10.4, 15.8)}${rivet(29.6, 15.8)}${rivet(10.4, 34.2)}${rivet(29.6, 34.2)}
+    <circle cx="20" cy="25" r="9.4" fill="#55585a"/><circle cx="20" cy="25" r="8.2" fill="#26282a"/>
+    <path d="M14.2 23.4a6.2 6.2 0 0 1 5-4.6" stroke="#fff" stroke-opacity="0.35" stroke-width="1.3" fill="none" stroke-linecap="round"/>`;
 }
 
 /** Small 2-leg tactile switch, one leg above and one below, so it sits
  *  across the centre channel of the breadboard. */
 function pushButton2(): string {
-  return `${leg(15, 9, 16)}${leg(15, 34, 41)}
-    <rect x="2.5" y="12.5" width="25" height="25" rx="1" fill="#8e8e8e"/>
-    <rect x="3.5" y="13.5" width="23" height="23" rx="0.6" fill="#a9a9a9"/>
-    <circle cx="6.8" cy="16.8" r="1.5" fill="#2b2b2b"/><circle cx="23.2" cy="16.8" r="1.5" fill="#2b2b2b"/>
-    <circle cx="6.8" cy="33.2" r="1.5" fill="#2b2b2b"/><circle cx="23.2" cy="33.2" r="1.5" fill="#2b2b2b"/>
-    <circle cx="15" cy="25" r="7.6" fill="#3a2a22"/><circle cx="15" cy="25" r="6.6" fill="#6e4a3b"/>
-    <ellipse cx="13" cy="22.6" rx="3.4" ry="2" fill="#ffffff" opacity="0.16"/>`;
+  const rivet = (x: number, y: number): string => `<circle cx="${x}" cy="${y}" r="1.6" fill="#2b2b2b"/>`;
+  return `${leg(15, 8.5, 16, 4)}${leg(15, 34, 41.5, 4)}
+    <rect x="2.5" y="12.5" width="25" height="25" rx="1.2" fill="#767a7d"/><rect x="3.4" y="13.3" width="23.2" height="23.2" rx="0.9" fill="#a4a8ab"/>
+    ${rivet(6.6, 16.6)}${rivet(23.4, 16.6)}${rivet(6.6, 33.4)}${rivet(23.4, 33.4)}
+    <circle cx="15" cy="25" r="7.8" fill="#4a332a"/><circle cx="15" cy="25" r="6.6" fill="#7a5344"/>
+    <path d="M10.4 23.8a5 5 0 0 1 4-3.6" stroke="#fff" stroke-opacity="0.35" stroke-width="1.2" fill="none" stroke-linecap="round"/>`;
 }
 
 function slideSwitch(props: Record<string, string>): string {
   const on = props.on === "1";
+  const x = on ? 20.5 : 9.5;
   return `${leg(10, 18, 30)}${leg(20, 18, 30)}${leg(30, 18, 30)}
-    <rect x="2" y="7" width="36" height="12" rx="1.5" fill="url(#g-black)"/>
-    <rect x="${on ? 21 : 9}" y="1" width="10" height="9" rx="1" fill="url(#g-silver)" stroke="#8a9096" stroke-width="0.5"/>`;
+    <rect x="${x}" y="-1" width="10" height="10" rx="0.8" fill="#e8eaec" stroke="#8d9297" stroke-width="0.7"/><path d="M${x + 2.5} 0.6v6M${x + 5} 0.6v6M${x + 7.5} 0.6v6" stroke="#9aa0a5" stroke-width="0.9"/>
+    <rect x="1" y="6" width="38" height="14" rx="1" fill="#26282a"/><rect x="1" y="6" width="38" height="2.4" rx="1" fill="#4b4f52"/>`;
 }
 
 /** Miniature toggle switch seen from above: a chrome lever on a round nut,
@@ -198,38 +195,39 @@ function slideSwitch(props: Record<string, string>): string {
 function toggleBody(cx: number, cy: number, on: boolean, label: string, labelY: number): string {
   const tx = on ? cx + 10 : cx - 10;
   const ty = cy - 5;
-  return `<circle cx="${cx}" cy="${cy}" r="5.6" fill="url(#g-silver)" stroke="#8a9096" stroke-width="0.5"/>
-    <circle cx="${cx}" cy="${cy}" r="3.2" fill="#c9cdd1" stroke="#9aa0a6" stroke-width="0.4"/>
-    <path d="M${cx} ${cy}L${tx} ${ty}" stroke="#7d838a" stroke-width="3.6" stroke-linecap="round"/>
-    <path d="M${cx} ${cy}L${tx} ${ty}" stroke="#e3e6e9" stroke-width="2.4" stroke-linecap="round"/>
-    <circle cx="${tx}" cy="${ty}" r="2.5" fill="url(#g-silver)" stroke="#7d838a" stroke-width="0.4"/>
-    ${text(cx, labelY, label, 3.4, "#a7adb3", 'text-anchor="middle" font-weight="700"')}`;
+  return `<circle cx="${cx}" cy="${cy}" r="6.2" fill="#8d9297"/><circle cx="${cx}" cy="${cy}" r="5" fill="#c3c7ca"/><circle cx="${cx}" cy="${cy}" r="3" fill="#8d9297"/>
+    <path d="M${cx} ${cy}L${tx} ${ty}" stroke="#777c81" stroke-width="4.2" stroke-linecap="round"/><path d="M${cx} ${cy}L${tx} ${ty}" stroke="#e6e8ea" stroke-width="2.8" stroke-linecap="round"/>
+    <circle cx="${tx}" cy="${ty}" r="2.9" fill="#777c81"/><circle cx="${tx}" cy="${ty}" r="2.2" fill="#f1f2f3"/>
+    ${text(cx, labelY, label, 3.2, "#c3c7ca", 'text-anchor="middle" font-weight="700"')}`;
 }
 
 function toggleSwitch(kind: string, props: Record<string, string>): string {
   const on = props.on === "1";
   if (kind === "switch-dpdt") {
     const legs = [10, 20, 30].map((x) => leg(x, 7, 14) + leg(x, 36, 43)).join("");
-    return `${legs}<rect x="2" y="12" width="36" height="26" rx="1.5" fill="url(#g-black)"/>
-      ${text(6, 17.5, "1", 3.4, "#8a9096")}${text(31.5, 17.5, "2", 3.4, "#8a9096")}${toggleBody(20, 26, on, "DPDT", 36.4)}`;
+    return `${legs}<rect x="1.5" y="12" width="37" height="26" rx="1.2" fill="#26282a"/><rect x="1.5" y="12" width="37" height="2" rx="1" fill="#4b4f52"/>
+      ${text(6, 18.5, "1", 3.6, "#c3c7ca")}${text(31.7, 18.5, "2", 3.6, "#c3c7ca")}${toggleBody(20, 26, on, "DPDT", 36.4)}`;
   }
   const spdt = kind === "switch-spdt";
   const w = spdt ? 40 : 30;
   const legs = (spdt ? [10, 20, 30] : [10, 20]).map((x) => leg(x, 19, 30)).join("");
-  return `${legs}<rect x="1.5" y="1" width="${w - 3}" height="20" rx="1.5" fill="url(#g-black)"/>
-    ${spdt ? "" : text(w - 7.5, 5.5, "ON", 3, "#8a9096", 'font-weight="700"')}${toggleBody(w / 2, 11, on, spdt ? "SPDT" : "SPST", 19.6)}`;
+  return `${legs}<rect x="1" y="0.5" width="${w - 2}" height="20.5" rx="1.2" fill="#26282a"/><rect x="1" y="0.5" width="${w - 2}" height="2" rx="1" fill="#4b4f52"/>
+    ${spdt ? "" : text(w - 8, 6.4, "ON", 3.2, "#c3c7ca", 'font-weight="700"')}${toggleBody(w / 2, 11, on, spdt ? "SPDT" : "SPST", 20.1)}`;
 }
 
 function transistor(label: string): string {
-  return `${leg(5, 16, 30)}${leg(15, 16, 30)}${leg(25, 16, 30)}<path d="M2 17V9a13 9 0 0 1 26 0v8z" fill="url(#g-black)"/>
-    ${text(15, 13, label, 4.4, "#bbbbbb", 'text-anchor="middle"')}
-    ${text(5, 22.5, "E", 3.4, "#555", 'text-anchor="middle"')}${text(15, 22.5, "B", 3.4, "#555", 'text-anchor="middle"')}${text(25, 22.5, "C", 3.4, "#555", 'text-anchor="middle"')}`;
+  // TO-92, seen from its flat side, with the names of the legs above them.
+  const name = (x: number, n: string): string => text(x, 19, n, 4, "#d7dadc", 'text-anchor="middle" font-weight="700"');
+  return `${bentLeg("M10 19V22.6L5 26.4V30")}${leg(15, 19, 30)}${bentLeg("M20 19V22.6L25 26.4V30")}
+    <path d="M4.6 20.6V5.4Q4.6-1 11-1h8q6.4 0 6.4 6.4v15.2z" fill="#26282a"/><path d="M4.6 5.6V5.4Q4.6-1 11-1h8q6.4 0 6.4 6.4v.2z" fill="#44484b"/>
+    ${text(15, 12, label, 5, "#ffffff", 'text-anchor="middle" font-weight="700"')}${name(8.6, "E")}${name(15, "B")}${name(21.4, "C")}`;
 }
 
 /** NTC thermistor: a small glossy disc with its value code. */
 function thermistor(): string {
-  return `<ellipse cx="10" cy="10" rx="8.5" ry="9" fill="#1f6b3a"/><ellipse cx="10" cy="10" rx="8.5" ry="9" fill="url(#g-dome)" opacity="0.5"/>
-    ${text(10, 12, "103", 5, "#e8f2e8", 'text-anchor="middle" font-weight="700"')}${text(10, 17, "NTC", 2.8, "#bfe0c8", 'text-anchor="middle"')}`;
+  return `<circle cx="10" cy="10" r="9.2" fill="#20462c"/><circle cx="10" cy="10" r="8.2" fill="#2c6340"/>
+    <path d="M4.6 7.4a6.2 6.2 0 0 1 3-3.4" stroke="#fff" stroke-opacity="0.45" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+    ${text(10, 12, "103", 5.4, "#ffffff", 'text-anchor="middle" font-weight="700"')}${text(10, 16.4, "NTC", 3, "#cfe4d6", 'text-anchor="middle"')}`;
 }
 
 // ---------- Modules ----------
@@ -299,43 +297,53 @@ function oled(def: PartDef): string {
 }
 
 function hcsr04(): string {
-  const can = (cx: number): string =>
-    `<circle cx="${cx}" cy="17" r="14" fill="url(#g-silver)" stroke="#8a9096" stroke-width="0.6"/><circle cx="${cx}" cy="17" r="10" fill="#1d1e20"/>
-     <circle cx="${cx}" cy="17" r="10" fill="none" stroke="#3a3c3f" stroke-width="0.6" stroke-dasharray="1 1.2"/>`;
+  // Two metal cans with a mesh in front: T sends the sound, R hears it.
+  const can = (cx: number, letter: string): string =>
+    `<circle cx="${cx}" cy="17" r="14.6" fill="#8d9297"/><circle cx="${cx}" cy="17" r="13.4" fill="#dadddf"/><circle cx="${cx}" cy="17" r="10.6" fill="#3d4144"/>
+     <circle cx="${cx}" cy="17" r="9.4" fill="none" stroke="#6b7074" stroke-width="1.6" stroke-dasharray="1.3 1.1"/><circle cx="${cx}" cy="17" r="6.4" fill="none" stroke="#6b7074" stroke-width="1.6" stroke-dasharray="1.3 1.1"/><circle cx="${cx}" cy="17" r="3" fill="#6b7074"/>
+     ${text(cx < 45 ? 2.2 : 87.8, 7, letter, 5, "#ffffff", `text-anchor="${cx < 45 ? "start" : "end"}" font-weight="700"`)}`;
+  const names = ["VCC", "TRIG", "ECHO", "GND"].map((n, i) => text(30 + i * 10, 34, n, 3, "#ffffff", 'text-anchor="middle"')).join("");
   return `${leg(30, 34, 50)}${leg(40, 34, 50)}${leg(50, 34, 50)}${leg(60, 34, 50)}
-    <rect x="0" y="0" width="90" height="36" rx="2" fill="#1d5fc2"/>${can(20)}${can(70)}
-    ${text(45, 32, "HC-SR04", 4.6, "#ffffff", 'text-anchor="middle"')}`;
+    <rect x="0" y="0" width="90" height="36" rx="1.5" fill="#1f5fae"/>${can(18, "T")}${can(72, "R")}
+    <rect x="38" y="4" width="14" height="6.4" rx="3.2" fill="#c3c7ca"/>${text(45, 18, "HC-SR04", 3.7, "#ffffff", 'text-anchor="middle" font-weight="700"')}${names}`;
 }
 
 function dht11(): string {
-  let grill = "";
-  for (let y = 6; y < 34; y += 5) grill += `<rect x="6" y="${y}" width="28" height="2.6" rx="1" fill="#0f4fa8"/>`;
+  // The blue case with its rows of openings.
+  let holes = "";
+  for (let y = 0; y < 7; y++) for (let x = 0; x < 3; x++) holes += `<rect x="${5 + x * 10.4}" y="${7 + y * 5}" width="9.2" height="2.7" rx="0.5"/>`;
   return `${leg(5, 46, 60)}${leg(15, 46, 60)}${leg(25, 46, 60)}${leg(35, 46, 60)}
-    <rect x="0" y="0" width="40" height="48" rx="3" fill="#2a7de1"/>${grill}<rect x="0" y="0" width="40" height="48" rx="3" fill="url(#g-shade-v)" opacity="0.4"/>`;
+    <rect x="-1" y="0" width="42" height="48" rx="2" fill="#1f6fb8"/><rect x="0.4" y="1.4" width="39.2" height="43" rx="1.4" fill="#3f97dd"/>
+    <g fill="#174f86">${holes}</g><path d="M3 3.6h34" stroke="#fff" stroke-opacity="0.45" stroke-width="1.1" stroke-linecap="round"/>`;
 }
 
 function pir(): string {
-  return `${leg(20, 46, 60)}${leg(30, 46, 60)}${leg(40, 46, 60)}<rect x="0" y="16" width="60" height="32" rx="2" fill="#1f7a3a"/>
-    <path d="M7 34a23 25 0 0 1 46 0z" fill="#f6f6f4"/><path d="M7 34a23 25 0 0 1 46 0z" fill="url(#g-dome)" opacity="0.6"/>`;
+  // The white lens is made of many small facets.
+  return `${leg(20, 46, 60)}${leg(30, 46, 60)}${leg(40, 46, 60)}<rect x="0" y="14" width="60" height="34" rx="1.5" fill="#1f7a45"/>
+    <rect x="4" y="30" width="52" height="7" rx="1" fill="#d9dbda"/><path d="M6 31a24 27 0 0 1 48 0z" fill="#f3f3f0"/>
+    <path d="M12.6 14.4a24 27 0 0 1 34.8 0M7.6 23h44.8M30 4v27M19.6 7.4L15 31M40.4 7.4L45 31" stroke="#c9cbc8" stroke-width="0.8" fill="none"/>
+    <path d="M12 21a18 20 0 0 1 9-12" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"/>
+    ${["VCC", "OUT", "GND"].map((n, i) => text(20 + i * 10, 44.6, n, 3.2, "#ffffff", 'text-anchor="middle"')).join("")}${text(5.6, 44.6, "PIR", 3.6, "#cfe9d8", 'font-weight="700"')}`;
 }
 
 /** IR obstacle sensor module: emitter and receiver on the left, trimmer, lights, 3-pin header. */
 function irSensor(): string {
-  return `${leg(20, 23, 30)}${leg(30, 23, 30)}${leg(40, 23, 30)}<rect x="0" y="1" width="60" height="23" rx="1.5" fill="#1d4fa6"/>
-    <rect x="0" y="1" width="60" height="23" rx="1.5" fill="url(#g-shade-v)" opacity="0.35"/>
-    <path d="M-11 4.5h9v6h-9a3 3 0 0 1 0-6z" fill="#dfe9f3" stroke="#9fb0c0" stroke-width="0.4"/><rect x="-2.5" y="4" width="4" height="7" fill="#c9cdd1"/>
-    <path d="M-11 13.5h9v6h-9a3 3 0 0 1 0-6z" fill="#1b1b1d"/><rect x="-2.5" y="13" width="4" height="7" fill="#c9cdd1"/>
-    <rect x="24" y="5" width="10" height="10" rx="1" fill="#2f6fe0" stroke="#cfd8e6" stroke-width="0.5"/><circle cx="29" cy="10" r="3" fill="#f2f2f2"/><path d="M27 10h4M29 8v4" stroke="#7d8790" stroke-width="0.8"/>
-    <rect x="44" y="5" width="5" height="3.2" rx="0.6" fill="#e9e4d4"/><rect x="44" y="12" width="5" height="3.2" rx="0.6" fill="#e9e4d4"/>
-    ${text(52, 7.9, "PWR", 2.8, "#ffffff")}${text(52, 14.9, "OBS", 2.8, "#ffffff")}
-    ${text(20, 21.5, "VCC", 2.8, "#ffffff", 'text-anchor="middle"')}${text(30, 21.5, "GND", 2.8, "#ffffff", 'text-anchor="middle"')}${text(40, 21.5, "OUT", 2.8, "#ffffff", 'text-anchor="middle"')}`;
+  const led3 = (y: number, c: string, line: string): string =>
+    `<path d="M1 ${y - 3.2}h-11.4a3.2 3.2 0 0 0 0 6.4H1z" fill="${c}" stroke="${line}" stroke-width="0.7"/><rect x="-0.4" y="${y - 4}" width="2.4" height="8" fill="${line}"/>`;
+  return `${leg(20, 23, 30)}${leg(30, 23, 30)}${leg(40, 23, 30)}<rect x="0" y="1" width="60" height="23" rx="1.4" fill="#1f5fae"/>
+    ${led3(7.4, "#e3ecf5", "#9fb0c0")}${led3(17.2, "#26282a", "#111213")}
+    <rect x="24" y="4" width="11" height="11" rx="1" fill="#3f7fe0" stroke="#dbe4f2" stroke-width="0.6"/><circle cx="29.5" cy="9.5" r="3.5" fill="#eceef0"/><path d="M27.2 9.5h4.6M29.5 7.2v4.6" stroke="#777c81" stroke-width="1"/>
+    <rect x="7" y="5" width="12" height="9" rx="0.6" fill="#26282a"/><rect x="44" y="5" width="5" height="3.2" rx="0.6" fill="#ece7d6"/><rect x="44" y="12" width="5" height="3.2" rx="0.6" fill="#ece7d6"/>
+    ${text(50.4, 7.9, "PWR", 3.1, "#ffffff")}${text(50.4, 14.9, "OBS", 3.1, "#ffffff")}
+    ${text(20, 21.6, "VCC", 3.2, "#ffffff", 'text-anchor="middle"')}${text(30, 21.6, "GND", 3.2, "#ffffff", 'text-anchor="middle"')}${text(40, 21.6, "OUT", 3.2, "#ffffff", 'text-anchor="middle"')}`;
 }
 
 /** Buzzer seen from above: + leg on top, - leg below (0.3 inch apart). */
 function buzzer(): string {
-  return `${leg(15, 9, 16)}${leg(15, 34, 41)}<circle cx="15" cy="25" r="13" fill="url(#g-black)"/><circle cx="15" cy="25" r="11" fill="none" stroke="#3a3c3f" stroke-width="0.6"/>
-    <circle cx="15" cy="25" r="2.4" fill="#0c0c0c"/>
-    ${text(4.2, 19.5, "+", 9, "#ffffff", 'font-weight="900"')}${text(5.2, 36, "−", 7, "#9a9a9a", 'font-weight="700"')}`;
+  const ring = (r: number): string => `<circle cx="15" cy="25" r="${r}" fill="none" stroke="#3b3e40" stroke-width="0.7"/>`;
+  return `${leg(15, 8.5, 16, 4)}${leg(15, 34, 41.5, 4)}<circle cx="15" cy="25" r="13.6" fill="#17181a"/><circle cx="15" cy="25" r="12.4" fill="#292b2d"/>
+    ${ring(9.6)}${ring(7)}<circle cx="15" cy="25" r="2.6" fill="#0a0a0a"/>
+    <path d="M18.6 17.6h4.4M20.8 15.4v4.4" stroke="#fff" stroke-width="1.4"/><path d="M18.8 32.4h4" stroke="#b9bdc2" stroke-width="1.4"/>`;
 }
 
 /** The servo's white horn, turned to `deg` (0° points right, 90° up, 180° left). */
@@ -350,29 +358,47 @@ function servoArm(deg: number): string {
     ${hole(0.55)}${hole(0.75)}${hole(0.95)}<circle cx="22" cy="30" r="2.4" fill="#c9cdd1" stroke="#5a6066" stroke-width="0.6"/>`;
 }
 
+/** A small servo seen from above. Its three wires end in a plug: brown is
+ *  GND, red is +, orange is the signal. */
 function servo(): string {
-  return `<rect x="0" y="12" width="76" height="36" rx="3" fill="#1d5fc2"/><rect x="0" y="12" width="76" height="36" rx="3" fill="url(#g-shade-v)" opacity="0.5"/>
+  const wire = (d: string, color: string): string =>
+    `<path d="${d}" stroke="#000" stroke-opacity="0.28" stroke-width="3.1" fill="none"/><path d="${d}" stroke="${color}" stroke-width="2.3" fill="none"/>`;
+  const slot = (x: number): string => `<rect x="${x - 2.2}" y="18.4" width="4.4" height="4.4" rx="0.8" fill="#050505"/><rect x="${x - 1}" y="19.6" width="2" height="2" fill="#c9a227"/>`;
+  const screw = (x: number): string => `<circle cx="${x}" cy="30" r="2.3" fill="#eef1f4" stroke="#123f82" stroke-width="0.6"/>`;
+  return `<rect x="-10" y="17" width="96" height="26" rx="1.8" fill="#164a94"/>${screw(-5.2)}${screw(81.2)}
+    ${wire("M74 23H82Q88 23 90 17T97 11Q100 11 100 15", "#7b4a1e")}${wire("M74 19.6H80Q86 19.6 88 13.6T95 7.6H105Q110 7.6 110 13V15", "#d42a2a")}
+    ${wire("M74 16.2H78Q84 16.2 86 10.2T93 4.2H114Q120 4.2 120 10V15", "#f07b16")}
+    <rect x="0" y="12" width="76" height="36" rx="2.4" fill="#164a94"/><rect x="0.9" y="12.9" width="74.2" height="33.4" rx="1.8" fill="#2468c4"/>
+    <path d="M4 15.2h68" stroke="#fff" stroke-opacity="0.45" stroke-width="1.2" stroke-linecap="round"/><path d="M36.5 13v33" stroke="#164a94" stroke-width="0.8"/>
+    <rect x="41" y="19.6" width="30" height="20.8" rx="1" fill="#f3f4f5"/>${text(56, 30.4, "SG90", 8, "#1d4f9c", 'text-anchor="middle" font-weight="700"')}${text(56, 36.6, "SERVO", 4.2, "#5c6165", 'text-anchor="middle" letter-spacing="0.6"')}
     <g class="servo-arm">${servoArm(90)}</g>
-    <path d="M76 26C86 26 90 20 98 20" stroke="#7b4a1e" stroke-width="2.2" fill="none"/><path d="M76 30C88 30 94 20 108 20" stroke="#d42a2a" stroke-width="2.2" fill="none"/>
-    <path d="M76 34C90 34 98 20 118 20" stroke="#f07b16" stroke-width="2.2" fill="none"/><rect x="95" y="15" width="28" height="10" rx="1" fill="url(#g-black)"/>`;
+    <rect x="94.6" y="14" width="30.8" height="14.4" rx="1.2" fill="#1b1c1e"/>${slot(100)}${slot(110)}${slot(120)}
+    ${text(100, 27, "\u2212", 4.4, "#ffffff", 'text-anchor="middle" font-weight="700"')}${text(110, 27, "+", 4.4, "#ffffff", 'text-anchor="middle" font-weight="700"')}${text(120, 27, "S", 3.8, "#ffffff", 'text-anchor="middle" font-weight="700"')}`;
 }
+
+/** The fan on the motor's shaft, seen from the side. */
+const FAN = `<ellipse cx="75" cy="21" rx="4" ry="15" fill="#9e2f1b"/><ellipse cx="75" cy="21" rx="3.1" ry="14.1" fill="#e2553b"/><rect x="73.4" y="7.4" width="3.2" height="7" rx="0.8" fill="#ffd34d"/>`;
 
 function dcMotor(): string {
-  return `${leg(10, 36, 50)}${leg(30, 36, 50)}<rect x="0" y="4" width="60" height="34" rx="8" fill="url(#g-silver)" stroke="#8a9096" stroke-width="0.6"/>
-    <rect x="60" y="18" width="12" height="6" rx="1" fill="url(#g-metal-v)"/><rect x="6" y="4" width="10" height="34" fill="#c9a227" opacity="0.35"/>
-    <g class="motor-disc"><ellipse cx="75" cy="21" rx="4" ry="15" fill="#e2553b"/><rect x="73.4" y="7" width="3.2" height="7" fill="#ffd34d"/></g>`;
+  return `${leg(10, 36, 50)}${leg(30, 36, 50)}<rect x="60" y="18.7" width="15" height="4.6" fill="${METAL}"/><rect x="60" y="18.7" width="15" height="1.5" fill="${METAL_LIGHT}"/>
+    <rect x="0" y="4" width="64" height="34" rx="6" fill="#868c92"/><rect x="0.9" y="4.9" width="62.2" height="32.2" rx="5.2" fill="#c4c9cd"/>
+    <path d="M12 31.4h51.1v0.5a5.2 5.2 0 0 1-5.2 5.2H12z" fill="#000" opacity="0.13"/><path d="M18 8.2h38" stroke="#fff" stroke-opacity="0.85" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M12 4.9H6.1A5.2 5.2 0 0 0 .9 10.1v21.8a5.2 5.2 0 0 0 5.2 5.2H12z" fill="#efe9d8"/><path d="M12.4 4.6v32.8" stroke="#868c92" stroke-width="0.9"/>
+    ${text(37, 22, "MOTOR", 7.4, "#3a3f44", 'text-anchor="middle" font-weight="700"')}${text(37, 29, "6 V DC", 4.8, "#5c6165", 'text-anchor="middle"')}
+    <g class="motor-disc">${FAN}</g>`;
 }
 
+/** A relay module: the blue relay, its screw terminal and the three input pins. */
 function relay(): string {
-  return `${leg(20, 66, 80)}${leg(30, 66, 80)}${leg(40, 66, 80)}<rect x="0" y="0" width="60" height="68" rx="2" fill="#1d5fc2"/>
-    <rect x="8" y="6" width="44" height="34" rx="2" fill="#2c8ef2"/><rect x="8" y="6" width="44" height="34" rx="2" fill="url(#g-gloss)" opacity="0.6"/>
-    ${text(30, 26, "RELAY", 6, "#ffffff", 'text-anchor="middle"')}<rect x="10" y="46" width="40" height="12" rx="1" fill="#1f7a3a"/>`;
-}
-
-function ic595(def: PartDef): string {
-  return `${def.pins.map((p) => `<rect x="${p.x - 1.6}" y="${p.y < 20 ? p.y - 1.5 : p.y - 3}" width="3.2" height="4.5" fill="url(#g-metal-h)"/>`).join("")}
-    <rect x="0" y="8" width="80" height="24" rx="2" fill="url(#g-black)"/><circle cx="6" cy="20" r="3" fill="#2a2d30"/>
-    ${text(44, 23, "74HC595", 7, "#c9c9c9", 'text-anchor="middle" font-family="Consolas, monospace"')}`;
+  const screw = (x: number): string => `<circle cx="${x}" cy="8.4" r="4" fill="#8a9096"/><circle cx="${x}" cy="8.4" r="3.3" fill="#d5d8da"/><path d="M${x - 2.4} 9.4l4.8-2" stroke="#6b7176" stroke-width="1.2"/>`;
+  const name = (x: number, s: string): string => text(x, 64.6, s, 3.9, "#ffffff", 'text-anchor="middle" font-weight="600"');
+  return `${leg(20, 66, 80)}${leg(30, 66, 80)}${leg(40, 66, 80)}
+    <rect x="0" y="0" width="60" height="68" rx="2" fill="#123f82"/><rect x="0.9" y="0.9" width="58.2" height="66.2" rx="1.4" fill="#1d5bb0"/>
+    <rect x="8" y="2.4" width="44" height="13" rx="1" fill="#2c8a48"/><path d="M8 13.2h44v1.2q0 1-1 1H9q-1 0-1-1z" fill="#000" opacity="0.2"/>${screw(17)}${screw(30)}${screw(43)}
+    <rect x="8" y="18.6" width="44" height="31" rx="1.6" fill="#1560b0"/><rect x="8.8" y="19.4" width="42.4" height="29.4" rx="1.2" fill="#2d8ae8"/>
+    <path d="M12 22h36" stroke="#fff" stroke-opacity="0.6" stroke-width="1.4" stroke-linecap="round"/><path d="M8.8 45h42.4v2.6q0 1.2-1.2 1.2H10q-1.2 0-1.2-1.2z" fill="#000" opacity="0.14"/>
+    ${text(30, 34.6, "RELAY", 8, "#ffffff", 'text-anchor="middle" font-weight="700"')}${text(30, 41.4, "5 V", 5, "#e3effc", 'text-anchor="middle"')}
+    <rect x="47" y="53" width="6" height="3.6" rx="0.7" fill="#e9e4d2"/>${name(20, "VCC")}${name(30, "GND")}${name(40, "IN")}`;
 }
 
 /** A DIP chip, pin 1 at the bottom left. Each pin has its name printed
@@ -382,7 +408,7 @@ function dipChip(def: PartDef, subtitle: string): string {
   const h = def.height;
   const mid = h / 2;
   const big = h >= 60;
-  let s = def.pins.map((p) => `<rect x="${p.x - 1.6}" y="${p.y < mid ? p.y - 1.5 : p.y - 3}" width="3.2" height="4.5" fill="url(#g-metal-h)"/>`).join("");
+  let s = def.pins.map((p) => `<rect x="${p.x - 1.6}" y="${p.y < mid ? p.y - 1.5 : p.y - 3}" width="3.2" height="4.5" fill="${METAL}"/>`).join("");
   s += `<rect x="0" y="8" width="${w}" height="${h - 16}" rx="2" fill="url(#g-black)"/>
     <path d="M0 ${mid - 6}C8 ${mid - 6} 8 ${mid + 6} 0 ${mid + 6}Z" fill="#141618"/>`;
   if (big) {
@@ -415,8 +441,8 @@ function avrAdapter(def: PartDef): string {
   let leads = "";
   for (let i = 0; i < 16; i++) {
     const t = -17 + i * 2.27;
-    leads += `<rect x="${t - 0.5}" y="-21.5" width="1" height="3.5" fill="url(#g-metal-h)"/><rect x="${t - 0.5}" y="18" width="1" height="3.5" fill="url(#g-metal-h)"/>`;
-    leads += `<rect x="-21.5" y="${t - 0.5}" width="3.5" height="1" fill="url(#g-metal-h)"/><rect x="18" y="${t - 0.5}" width="3.5" height="1" fill="url(#g-metal-h)"/>`;
+    leads += `<rect x="${t - 0.5}" y="-21.5" width="1" height="3.5" fill="${METAL}"/><rect x="${t - 0.5}" y="18" width="1" height="3.5" fill="${METAL}"/>`;
+    leads += `<rect x="-21.5" y="${t - 0.5}" width="3.5" height="1" fill="${METAL}"/><rect x="18" y="${t - 0.5}" width="3.5" height="1" fill="${METAL}"/>`;
   }
   s += `<g transform="translate(${w / 2} 50) rotate(45)">${leads}<rect x="-18.5" y="-18.5" width="37" height="37" rx="1" fill="url(#g-black)"/>
     <circle cx="-14" cy="14" r="1.6" fill="#2a2d30"/></g>
@@ -432,18 +458,18 @@ function avrAdapter(def: PartDef): string {
 function crystal(props: Record<string, string>): string {
   const mhz = props.mhz ?? "11.0592";
   return `${leg(10, 0, 12)}${leg(20, 0, 12)}
-    <rect x="0" y="9" width="30" height="17" rx="8.5" fill="url(#g-silver)" stroke="#8a9096" stroke-width="0.5"/>
-    <rect x="2.5" y="11.5" width="25" height="12" rx="6" fill="none" stroke="#b9bec3" stroke-width="0.5"/>
-    ${text(15, 19.6, mhz, mhz.length > 5 ? 4.4 : 5.4, "#3a3d40", 'text-anchor="middle" font-weight="700"')}`;
+    <rect x="-2" y="8.6" width="34" height="18.4" rx="7" fill="#8f9498"/><rect x="0.4" y="9.6" width="29.2" height="15" rx="6" fill="#d5d8da"/>
+    <path d="M6 11.6h18" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>
+    ${text(15, 19.6, mhz, mhz.length > 5 ? 5 : 6, "#3a3d40", 'text-anchor="middle" font-weight="700"')}${text(15, 23.2, "MHz", 2.8, "#5c6165", 'text-anchor="middle"')}`;
 }
 
 /** Crystal with its two 22 pF capacitors moulded into one 3-leg part (X, X, GND). */
 function crystalCaps(props: Record<string, string>): string {
   const mhz = props.mhz ?? "16";
   return `${leg(5, 0, 12)}${leg(15, 0, 12)}${leg(25, 0, 12)}
-    <rect x="0" y="9" width="30" height="18" rx="3" fill="#2f6fb5"/><rect x="0" y="9" width="30" height="18" rx="3" fill="url(#g-gloss)" opacity="0.35"/>
-    ${text(15, 17, mhz, mhz.length > 5 ? 4.6 : 5.6, "#ffffff", 'text-anchor="middle" font-weight="700"')}
-    ${text(15, 23.5, "MHz · 22pF", 3.6, "#dbe8f6", 'text-anchor="middle"')}`;
+    <rect x="-1" y="8.6" width="32" height="19" rx="2.4" fill="#2a64ab"/><path d="M-1 24.4h32v.8q0 2.4-2.4 2.4H1.4Q-1 27.6-1 25.2z" fill="#000" opacity="0.2"/>
+    <path d="M2 10.6h26" stroke="#fff" stroke-opacity="0.45" stroke-width="1.1" stroke-linecap="round"/>
+    ${text(15, 18, mhz, mhz.length > 5 ? 5 : 6, "#ffffff", 'text-anchor="middle" font-weight="700"')}${text(15, 23.4, "MHz · 22 pF", 3.6, "#dbe8f6", 'text-anchor="middle"')}`;
 }
 
 /** Development board: the chip with its crystal, two 22 pF capacitors, reset
@@ -507,9 +533,10 @@ function devBoard(def: PartDef, props: Record<string, string>): string {
 function ceramicCap(props: Record<string, string>): string {
   const pf = Number(props.pf ?? "22");
   const code = pf < 100 ? String(pf) : `${String(pf).slice(0, 2)}${String(pf).length - 2}`;
-  return `${leg(5, 0, 16)}${leg(15, 0, 16)}
-    <ellipse cx="10" cy="21" rx="9" ry="8.5" fill="#e0a12b"/><ellipse cx="10" cy="21" rx="9" ry="8.5" fill="url(#g-gloss)" opacity="0.5"/>
-    ${text(10, 23.2, code, 6, "#5a3a0a", 'text-anchor="middle" font-weight="700"')}`;
+  return `${bentLeg("M5 0V9.4L7.6 14")}${bentLeg("M15 0V9.4L12.4 14")}
+    <path d="M10 10.6c1.6 0 2.4 1.2 4 1.6a9.4 9 0 1 1-8 0c1.6-.4 2.4-1.6 4-1.6z" fill="#d98a1f"/><path d="M3.4 24.6a7.6 7.6 0 0 0 13.2 0a9.4 9 0 0 1-13.2 0z" fill="#000" opacity="0.16"/>
+    <path d="M4 18.8a6.4 6.4 0 0 1 2.6-3.6" stroke="#fff" stroke-opacity="0.6" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+    ${text(10, 23, code, code.length > 2 ? 5.4 : 6.6, "#4a2c06", 'text-anchor="middle" font-weight="700"')}`;
 }
 
 /** 16x2 LCD module without a backpack: 16 pins along the bottom edge. */
@@ -535,7 +562,7 @@ function lcdParallel(def: PartDef): string {
 
 function battery(props: Record<string, string>): string {
   const volts = `${props.volts ?? "9"}V`;
-  return `<rect x="4" y="10" width="52" height="78" rx="4" fill="url(#g-black-h)"/><rect x="4" y="10" width="52" height="28" rx="4" fill="#e8a317"/>
+  return `<rect x="4" y="10" width="52" height="78" rx="4" fill="url(#g-black)"/><rect x="4" y="10" width="52" height="28" rx="4" fill="#e8a317"/>
     <rect x="4" y="10" width="52" height="28" rx="4" fill="url(#g-gloss)" opacity="0.5"/>
     <rect x="13" y="1" width="14" height="10" rx="2" fill="url(#g-silver)"/><rect x="33" y="1" width="14" height="10" rx="2" fill="url(#g-silver)"/>
     ${text(20, 30, "+", 10, "#2b2b2b", 'text-anchor="middle" font-weight="700"')}${text(40, 30, "−", 10, "#2b2b2b", 'text-anchor="middle" font-weight="700"')}
@@ -606,8 +633,8 @@ function unoLabel(name: string): string {
   if (m) {
     const n = Number(m[1]);
     const pwm = [3, 5, 6, 9, 10, 11].includes(n);
-    if (n === 1) return "TX▸1";
-    if (n === 0) return "RX◂0";
+    if (n === 1) return "TX→1";
+    if (n === 0) return "RX←0";
     return `${pwm ? "~" : ""}${n}`;
   }
   return base;
@@ -638,8 +665,8 @@ function uno(def: PartDef, smdChip: boolean): string {
       }
     return g;
   };
-  s += icsp(62, 30, false) + text(70, 56, "ICSP2", 4.6, "#ffffff", 'text-anchor="middle"');
-  s += icsp(246, 92, true) + vlabel(240, 104, "ICSP", 4.6, "#ffffff", "start");
+  s += icsp(62, 37, false) + text(72, 60, "ICSP2", 4.6, "#ffffff", 'text-anchor="middle"');
+  s += icsp(246, 92, true) + vlabel(236.6, 102, "ICSP", 4.6, "#ffffff", "middle");
   // USB-to-serial chip and status LEDs.
   s += `<rect x="62" y="64" width="20" height="20" fill="url(#g-black)"/>
     <rect x="114" y="44" width="7" height="4" rx="0.6" fill="#fff6d5"/>${text(110, 47.6, "L", 5, "#ffffff", 'text-anchor="end"')}
@@ -680,7 +707,7 @@ function megaLabel(name: string): string {
   if (!m) return base;
   const n = Number(m[1]);
   const named: Record<number, string> = {
-    0: "RX0◂0", 1: "TX0▸1", 14: "TX3 14", 15: "RX3 15", 16: "TX2 16", 17: "RX2 17",
+    0: "RX0←0", 1: "TX0→1", 14: "TX3 14", 15: "RX3 15", 16: "TX2 16", 17: "RX2 17",
     18: "TX1 18", 19: "RX1 19", 20: "SDA 20", 21: "SCL 21",
   };
   if (named[n]) return named[n];
@@ -716,8 +743,8 @@ function mega(def: PartDef): string {
       }
     return g;
   };
-  s += icsp(62, 30, false) + text(70, 56, "ICSP2", 4.6, "#ffffff", 'text-anchor="middle"');
-  s += icsp(340, 92, true) + vlabel(334, 104, "ICSP", 4.6, "#ffffff", "start");
+  s += icsp(62, 37, false) + text(72, 60, "ICSP2", 4.6, "#ffffff", 'text-anchor="middle"');
+  s += icsp(340, 92, true) + vlabel(330.6, 102, "ICSP", 4.6, "#ffffff", "middle");
   // USB-to-serial chip (ATmega16U2) and status LEDs.
   s += `<rect x="62" y="64" width="20" height="20" fill="url(#g-black)"/>
     <rect x="114" y="44" width="7" height="4" rx="0.6" fill="#fff6d5"/>${text(110, 47.6, "L", 5, "#ffffff", 'text-anchor="end"')}
@@ -826,19 +853,14 @@ const p = (x: number, y: number): Point => ({ x, y });
 
 /** Parts whose legs can be stretched and bent, as in Fritzing. */
 export const LEGS: Record<string, Record<string, LegDef>> = {
-  resistor: { "1": { base: p(9.5, 5), points: [p(0, 5)] }, "2": { base: p(30.5, 5), points: [p(40, 5)] } },
-  diode: { A: { base: p(10.5, 5), points: [p(0, 5)] }, K: { base: p(29.5, 5), points: [p(40, 5)] } },
-  led: {
-    A: { base: p(7, 27), points: [p(7, 30), p(5, 32), p(5, 40)] },
-    K: { base: p(13, 27), points: [p(13, 30), p(15, 32), p(15, 40)] },
-  },
-  "rgb-led-2pin": {
-    A: { base: p(7, 27), points: [p(7, 30), p(5, 32), p(5, 40)] },
-    K: { base: p(13, 27), points: [p(13, 30), p(15, 32), p(15, 40)] },
-  },
-  capacitor: { "+": { base: p(5, 22), points: [p(5, 30)] }, "-": { base: p(15, 22), points: [p(15, 30)] } },
-  ldr: { "1": { base: p(6, 17), points: [p(5, 30)] }, "2": { base: p(14, 17), points: [p(15, 30)] } },
-  thermistor: { "1": { base: p(7, 17), points: [p(5, 30)] }, "2": { base: p(13, 17), points: [p(15, 30)] } },
+  resistor: { "1": { base: p(7.5, 5), points: [p(0, 5)] }, "2": { base: p(32.5, 5), points: [p(40, 5)] } },
+  diode: { A: { base: p(9.5, 5), points: [p(0, 5)] }, K: { base: p(30.5, 5), points: [p(40, 5)] } },
+  // The bent leg is the long one (+), the straight leg the short one (−).
+  led: { A: { base: p(7.4, 29), points: [p(7.4, 32.6), p(5, 35.4), p(5, 40)] }, K: { base: p(15, 29), points: [p(15, 40)] } },
+  "rgb-led-2pin": { A: { base: p(7.4, 29), points: [p(7.4, 32.6), p(5, 35.4), p(5, 40)] }, K: { base: p(15, 29), points: [p(15, 40)] } },
+  capacitor: { "+": { base: p(5, 20), points: [p(5, 30)] }, "-": { base: p(15, 20), points: [p(15, 30)] } },
+  ldr: { "1": { base: p(6.4, 16), points: [p(6.4, 21), p(5, 23.4), p(5, 30)] }, "2": { base: p(13.6, 16), points: [p(13.6, 21), p(15, 23.4), p(15, 30)] } },
+  thermistor: { "1": { base: p(7, 16), points: [p(7, 20.6), p(5, 23.4), p(5, 30)] }, "2": { base: p(13, 16), points: [p(13, 20.6), p(15, 23.4), p(15, 30)] } },
 };
 
 /** All points of a leg, from the body to the end. */
@@ -851,20 +873,26 @@ export function legPoints(kind: string, pin: string, legs?: Record<string, Point
 
 const LEG_TIP = 3;
 
-/** Grey metal legs with a copper-coloured tip, drawn along their points. */
+/** The last bit of a leg, which goes into the hole. */
+export function legTip(kind: string, pin: string, legs?: Record<string, Point[]>): string {
+  const pts = legPoints(kind, pin, legs);
+  const end = pts[pts.length - 1];
+  const prev = pts[pts.length - 2];
+  if (!end || !prev) return "";
+  const len = Math.hypot(end.x - prev.x, end.y - prev.y) || 1;
+  const t = Math.min(LEG_TIP, len) / len;
+  return `M${end.x - (end.x - prev.x) * t} ${end.y - (end.y - prev.y) * t}L${end.x} ${end.y}`;
+}
+
+/** Grey metal legs, drawn along their points. */
 function drawLegs(def: PartDef, legs?: Record<string, Point[]>): string {
   let s = "";
   for (const pin of Object.keys(LEGS[def.kind] ?? {})) {
     const pts = legPoints(def.kind, pin, legs);
     if (pts.length < 2) continue;
     const d = pts.map((q, i) => `${i ? "L" : "M"}${q.x} ${q.y}`).join(" ");
-    s += `<path d="${d}" fill="none" stroke="#8c8c8c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>`;
-    s += `<path d="${d}" fill="none" stroke="#c4c4c4" stroke-width="0.7" stroke-linejoin="round" transform="translate(-0.45 -0.45)"/>`;
-    const end = pts[pts.length - 1] as Point;
-    const prev = pts[pts.length - 2] as Point;
-    const len = Math.hypot(end.x - prev.x, end.y - prev.y) || 1;
-    const t = Math.min(LEG_TIP, len) / len;
-    s += `<path d="M${end.x - (end.x - prev.x) * t} ${end.y - (end.y - prev.y) * t}L${end.x} ${end.y}" stroke="#b86a63" stroke-width="2.7" stroke-linecap="round"/>`;
+    s += `<path d="${d}" fill="none" stroke="${METAL}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+    s += `<path d="${d}" fill="none" stroke="${METAL_LIGHT}" stroke-width="0.9" stroke-linejoin="round" transform="translate(-0.7 -0.5)"/>`;
   }
   return s;
 }
@@ -956,7 +984,7 @@ function drawBody(def: PartDef, props: Record<string, string>): string {
     case "thermistor":
       return thermistor();
     case "74hc595":
-      return ic595(def);
+      return dipChip(def, "");
     case "at89c51":
     case "at89c52":
     case "at89s51":
@@ -1110,7 +1138,7 @@ export function drawLive(def: PartDef, props: Record<string, string>, st: LiveSt
       else if (r + g + b > 0) {
         const m = Math.max(r, g, b);
         const color = `rgb(${Math.round((255 * r) / m)},${Math.round((255 * g) / m)},${Math.round((255 * b) / m)})`;
-        s += glow(20, 13, 10 + 8 * m, color, m) + `<path d="${RGB_DOME(20)}" fill="${color}" opacity="${(0.3 + 0.5 * m).toFixed(2)}"/>`;
+        s += glow(20, 13, 10 + 8 * m, color, m) + `<path d="${dome(20)}" fill="${color}" opacity="${(0.3 + 0.5 * m).toFixed(2)}"/>`;
       }
       break;
     }
@@ -1156,7 +1184,7 @@ export function drawLive(def: PartDef, props: Record<string, string>, st: LiveSt
         const secs = Math.max(0.05, 0.4 / Math.max(0.05, st.level)).toFixed(3);
         const rpm = Math.round((st.level * 9000) / 10) * 10;
         s += `<text x="35" y="-4" font-size="6.5" text-anchor="middle" fill="${st.hot ? "#d4380d" : "#333333"}" ${FONT}>${rpm} rpm</text>`;
-        s += `<g class="motor-spin ${st.direction < 0 ? "reverse" : ""}" style="animation-duration:${secs}s"><ellipse cx="75" cy="21" rx="4" ry="15" fill="#e2553b"/><rect x="73.4" y="7" width="3.2" height="7" fill="#ffd34d"/></g>`;
+        s += `<g class="motor-spin ${st.direction < 0 ? "reverse" : ""}" style="animation-duration:${secs}s">${FAN}</g>`;
       }
       break;
     case "resistor":
@@ -1187,7 +1215,7 @@ export function drawLive(def: PartDef, props: Record<string, string>, st: LiveSt
     }
     case "servo": {
       const deg = (st.channels[0] ?? 0.5) * 180;
-      s += servoArm(deg) + `<text x="22" y="56" font-size="6" text-anchor="middle" fill="#ffffff" ${FONT}>${Math.round(deg)}°</text>`;
+      s += `<rect x="42" y="20.6" width="28" height="18.8" fill="#f3f4f5"/><text x="56" y="33" font-size="8.4" font-weight="700" text-anchor="middle" fill="#1d4f9c" ${FONT}>${Math.round(deg)}°</text>${servoArm(deg)}`;
       break;
     }
     case "dht11":
@@ -1202,8 +1230,8 @@ export function drawLive(def: PartDef, props: Record<string, string>, st: LiveSt
       if (st.on) s += `<rect x="44" y="12" width="5" height="3.2" rx="0.6" fill="#3cff6a" filter="url(#f-glow-sm)"/>`;
       break;
     case "relay":
-      if (st.level > 0) s += `<circle cx="47" cy="52" r="2.4" fill="${st.on ? "#ff3b2f" : "#3cff6a"}" filter="url(#f-glow-sm)"/>`;
-      if (st.on) s += `<text x="30" y="36" font-size="5" text-anchor="middle" fill="#fff" ${FONT}>ON</text>`;
+      if (st.level > 0) s += `<rect x="47" y="53" width="6" height="3.6" rx="0.7" fill="${st.on ? "#ff3b2f" : "#3cff6a"}" filter="url(#f-glow-sm)"/>`;
+      if (st.on) s += `<rect x="19" y="36.4" width="22" height="7.6" rx="3.8" fill="#ffffff"/><text x="30" y="42" font-size="5.4" font-weight="700" text-anchor="middle" fill="#c4261b" ${FONT}>ON</text>`;
       break;
     case "arduino-uno":
     case "arduino-uno-smd":
@@ -1247,9 +1275,4 @@ export function drawLive(def: PartDef, props: Record<string, string>, st: LiveSt
       if (st.burnt) s += smoke(def.width / 2, 0);
   }
   return s;
-}
-
-export function paletteIcon(def: PartDef, props: Record<string, string> = {}): string {
-  const m = 12;
-  return `<svg viewBox="${-m} ${-m} ${def.width + m * 2} ${def.height + m * 2}" width="44" height="40" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${drawPart(def, props)}</svg>`;
 }

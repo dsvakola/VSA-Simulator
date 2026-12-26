@@ -18,9 +18,9 @@ pub struct Prefs {
     pub curvy_wires: bool,
     pub show_grid: bool,
     pub buzzer_sound: bool,
-    /// Load a program again when the file changes on disk.
-    pub auto_reload: bool,
-    /// Breadboard for new projects: full, half or mini.
+    /// Wires from + are red and wires from - are black.
+    pub auto_wire_colors: bool,
+    /// Breadboard for new projects: full, half, mini, double, doubleFull or none.
     pub breadboard: String,
     /// Export resolution in dots per inch.
     pub export_dpi: u32,
@@ -35,7 +35,7 @@ impl Default for Prefs {
             curvy_wires: false,
             show_grid: true,
             buzzer_sound: true,
-            auto_reload: true,
+            auto_wire_colors: true,
             breadboard: "half".into(),
             export_dpi: 300,
             export_format: "png".into(),
@@ -48,7 +48,7 @@ impl Prefs {
     fn checked(mut self) -> Self {
         if !matches!(
             self.breadboard.as_str(),
-            "full" | "half" | "mini" | "double"
+            "full" | "half" | "mini" | "double" | "doubleFull" | "none"
         ) {
             self.breadboard = "half".into();
         }

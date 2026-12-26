@@ -36,6 +36,7 @@ export function ask(title: string, message: string, choices: Choice[]): Promise<
     });
     document.body.appendChild(d);
     d.showModal();
+    d.querySelector<HTMLElement>(".primary")?.focus();
   });
 }
 
@@ -75,6 +76,7 @@ export function askNumber(title: string, label: string, value: number, unit: str
 export type FormField =
   | { id: string; label: string; type: "check"; value: boolean; hint?: string }
   | { id: string; label: string; type: "select"; value: string; options: Array<[string, string]>; hint?: string }
+  | { id: string; label: string; type: "text"; value: string; hint?: string }
   | { id: string; label: string; type: "number"; value: string; min: number; max: number; step: number; unit: string; hint?: string };
 
 /** A small settings form. Resolves to the chosen values, or null if cancelled. */
@@ -121,6 +123,13 @@ export function askForm(
         box.append(input, unit);
         row.append(name, box);
         inputs.set(f.id, input);
+      } else if (f.type === "text") {
+        const input = document.createElement("input");
+        input.maxLength = 40;
+        input.spellcheck = false;
+        input.value = f.value;
+        row.append(name, input);
+        inputs.set(f.id, input);
       } else {
         const sel = document.createElement("select");
         for (const [v, l] of f.options) {
@@ -155,5 +164,8 @@ export function askForm(
     });
     document.body.appendChild(d);
     d.showModal();
+    const first = rows?.querySelector<HTMLInputElement | HTMLSelectElement>("input, select");
+    first?.focus();
+    if (first instanceof HTMLInputElement && first.type !== "checkbox") first.select();
   });
 }

@@ -138,6 +138,8 @@ export interface BreadboardPlacement {
   kind: BreadboardKind;
   x: number;
   y: number;
+  /** Kept in place: it cannot be dragged. */
+  locked?: boolean;
 }
 
 /** Id of the first breadboard: its holes keep plain names (a12); the holes of
@@ -166,10 +168,20 @@ export interface Net {
   strips: number[];
 }
 
+/** A typical wiring mistake. */
+export interface Hint {
+  /** The part it is about. */
+  part: string;
+  text: string;
+  /** Wrong even while the circuit is still being built. */
+  early: boolean;
+}
+
 export interface Connections {
   nets: Net[];
   pinHoles: Record<string, string>;
   warnings: string[];
+  hints: Hint[];
 }
 
 export interface OpenedProject {
@@ -205,6 +217,8 @@ export const startupProject = (): Promise<OpenedProject | null> => invoke("start
 export interface ExampleItem {
   id: string;
   title: string;
+  /** What the example does, in a sentence. */
+  about: string;
 }
 export interface ExampleBoard {
   id: string;
@@ -341,7 +355,8 @@ export interface Prefs {
   curvyWires: boolean;
   showGrid: boolean;
   buzzerSound: boolean;
-  autoReload: boolean;
+  /** Wires from + are red and wires from − are black. */
+  autoWireColors: boolean;
   breadboard: BreadboardKind;
   exportDpi: number;
   exportFormat: "png" | "jpg";
@@ -367,7 +382,10 @@ export interface CodeMessage {
   severity: "error" | "warning";
   line: number;
   column: number;
+  /** In plain words. */
   message: string;
+  /** The compiler's own words, if they are different. */
+  detail?: string;
 }
 
 export interface CompileResult {

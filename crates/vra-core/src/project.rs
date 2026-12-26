@@ -35,6 +35,7 @@ impl Default for Project {
                 kind: BreadboardKind::Half,
                 x: 0.0,
                 y: 0.0,
+                locked: false,
             }],
             parts: Vec::new(),
             wires: Vec::new(),
@@ -55,6 +56,7 @@ pub fn breadboards(project: &Project) -> Vec<BreadboardPlacement> {
             kind: project.breadboard,
             x: 0.0,
             y: 0.0,
+            locked: false,
         }]
     } else {
         project.breadboards.clone()
@@ -137,6 +139,31 @@ pub struct Connections {
     /// Problems worth showing the student, for example a wire to a part that
     /// no longer exists.
     pub warnings: Vec<String>,
+}
+
+/// The name a part is shown with: the student's own name for it, or for
+/// example "LED 2". Two boards of the same kind are numbered as well. The
+/// window uses the same rule (Editor.label).
+pub fn label(project: &Project, part: &PlacedPart, def: &PartDef) -> String {
+    if let Some(own) = part.props.get("label").map(|l| l.trim()) {
+        if !own.is_empty() {
+            return own.to_string();
+        }
+    }
+    let alone = || project.parts.iter().filter(|p| p.kind == part.kind).count() < 2;
+    if def.category == catalogue::Category::Boards && alone() {
+        return def.name.to_string();
+    }
+    // The number at the end of the id: "9v1" is part 1.
+    let digits = part
+        .id
+        .chars()
+        .rev()
+        .take_while(|c| c.is_ascii_digit())
+        .count();
+    format!("{} {}", def.name, &part.id[part.id.len() - digits..])
+        .trim()
+        .to_string()
 }
 
 /// Where a pin of a placed part lands on the workspace.
@@ -693,6 +720,7 @@ mod tests {
                     kind: board,
                     x: 0.0,
                     y: 0.0,
+                    locked: false,
                 }],
                 parts: vec![part("d1", kind, h.x - def.pins[0].x, h.y - def.pins[0].y)],
                 ..Default::default()
@@ -721,6 +749,7 @@ mod tests {
             kind: BreadboardKind::Mini,
             x: 500.0,
             y: 0.0,
+            locked: false,
         });
         let second = Breadboards::new(&p.breadboards);
         let h = second.hole("bb2:a3").expect("hole");

@@ -732,10 +732,10 @@ impl Periph {
     // ---- time and interrupts ----
 
     pub fn advance(&mut self, dt: u32, cpu_hz: u64) {
-        for g in 0..2 {
-            for i in 0..3 {
-                if self.tg[g].t[i].advance(dt, cpu_hz) {
-                    self.tg[g].int_raw |= 1 << [0, 1, 3][i];
+        for g in &mut self.tg {
+            for (t, bit) in g.t.iter_mut().zip([0, 1, 3]) {
+                if t.advance(dt, cpu_hz) {
+                    g.int_raw |= 1 << bit;
                 }
             }
         }
@@ -759,9 +759,8 @@ impl Periph {
     /// Interrupt sources that are active.
     pub fn sources(&self) -> u128 {
         let mut s = 0u128;
-        for g in 0..2 {
-            let st = self.tg[g].int_raw & self.tg[g].int_ena;
-            let base = if g == 0 { 14 } else { 18 };
+        for (g, base) in self.tg.iter().zip([14, 18]) {
+            let st = g.int_raw & g.int_ena;
             for (bit, src) in [(0, 0), (1, 1), (2, 2), (3, 3)] {
                 if st & (1 << bit) != 0 {
                     s |= 1 << (base + src);
@@ -778,8 +777,8 @@ impl Periph {
                 s |= 1 << (34 + n);
             }
         }
-        for n in 0..2 {
-            if self.i2c[n].int_raw & self.i2c[n].int_ena != 0 {
+        for (n, i2c) in self.i2c.iter().enumerate() {
+            if i2c.int_raw & i2c.int_ena != 0 {
                 s |= 1 << (49 + n);
             }
         }

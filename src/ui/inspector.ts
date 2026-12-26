@@ -1,23 +1,33 @@
-// The Inspector panel (right side, under the parts bin), as in Fritzing:
-// it shows the selected part or wire, its placement and properties, its
-// connections and, while simulating, its voltage and current.
-import type { BreadboardKind, PartDef, PartState, PlacedPart, SimResult, Wire } from "../api";
+// The Inspector, under the Parts bin: what the selected part, wire or
+// breadboard is, its settings and its connections, and its voltage and current
+// while simulating. It also shows what a part in the Parts bin is.
+import type { BreadboardKind, Endpoint, PartDef, PartState, PlacedPart, SimResult, Wire } from "../api";
+import { LANG_NAMES, effectiveCode, langOf, runsCode } from "../code";
 import type { Editor } from "../editor";
-import type { Point } from "../geometry";
-import { LEGS, LED_COLORS, drawPart, ohmsText } from "./parts";
-import { LANG_NAMES, effectiveCode, langOf } from "../code";
+import { icons } from "./icons";
+import { morph } from "./morph";
+import { pinTitle } from "./names";
+import { breadboardIcon, type BinItem } from "./palette";
+import { BREADBOARD_ABOUT, PART_INFO } from "./partinfo";
+import { LEGS, LED_COLORS, ohmsText } from "./parts";
+import { TAG_COLORS, TAG_SIZES, hasTag, tagColor, tagSize } from "./tags";
+import { partPicture, binPicture } from "./views";
+import { WIRE_COLORS } from "./wires";
 
 export interface InspectorDeps {
-  snap: (p: PlacedPart) => Point;
+  /** Turns a part to an angle. */
+  turn: (id: string, degrees: number) => void;
   sim: () => SimResult | null;
-  wireColors: Array<[string, string]>;
   setWireColor: (color: string) => void;
   breadboards: Array<[BreadboardKind, string]>;
+  /** Puts something from the Parts bin on the workspace. */
+  add: (item: BinItem) => void;
+  editCode: (id: string) => void;
+  /** Lets the student write the label of a part. */
+  editTag: (id: string) => void;
+  /** Lights up a pin on the workspace with what is connected to it. */
+  pointAt: (e: Endpoint | null) => void;
 }
-
-/** The program row: the language of the board's code, written in the Code tab. */
-const programText = (p: PlacedPart): string =>
-  effectiveCode(p) === null ? "from an older version (no code)" : `${LANG_NAMES[langOf(p)]} code, in the Code tab`;
 
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -42,273 +52,307 @@ const amps = (a: number): string => {
   return "0 mA";
 };
 const volts = (v: number): string => `${v.toFixed(2)} V`;
+const shortPin = (pin: string): string => pin.replace(/\.\d+$/, "").replace(/^-$/, "−");
 
 const row = (label: string, control: string): string => `<div class="ins-row"><label>${label}</label><div class="ins-ctl">${control}</div></div>`;
+const section = (title: string, body: string): string => (body ? `<section class="ins-sec"><h4>${title}</h4>${body}</section>` : "");
 const select = (prop: string, options: Array<[string, string]>, value: string): string =>
-  `<select data-prop="${prop}">${options.map(([v, t]) => `<option value="${v}"${v === value ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
-const slider = (prop: string, value: string, left: string, right: string): string =>
-  `<div class="ins-slider"><span>${left}</span><input type="range" min="0" max="100" step="1" data-prop="${prop}" value="${value}"/><span>${right}</span></div>`;
+  `<select data-prop="${prop}">${options.map(([v, t]) => `<option value="${esc(v)}"${v === value ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
+const slider = (prop: string, value: string, left: string, right: string, min = 0, max = 100): string =>
+  `<div class="ins-slider"><span>${left}</span><input type="range" min="${min}" max="${max}" step="1" data-prop="${prop}" value="${esc(value)}"/><span>${right}</span></div>`;
+const button = (act: string, text: string, title = ""): string => `<button class="mini-btn" data-act="${act}"${title ? ` title="${title}"` : ""}>${text}</button>`;
+/** A row of coloured buttons: id, name and colour of each. */
+const colorRow = (attr: string, list: Array<[string, string, string]>, value: string | null): string =>
+  row("Colour", `<div class="ins-swatches">${list.map(([id, n, c]) => `<button class="swatch${id === value ? " active" : ""}" data-${attr}="${id}" title="${n}" aria-label="${n}" style="--c:${c}"></button>`).join("")}</div>`);
+const swatches = (color: string | null): string => colorRow("color", WIRE_COLORS.map(([n, c]) => [c, n, c]), color);
+const tips = (list: string[]): string => `<section class="ins-sec tips"><h4>Tips</h4><ul>${list.map((t) => `<li>${t}</li>`).join("")}</ul></section>`;
+
+/** The program row: the language of the board's code, written in the Code tab. */
+const programText = (p: PlacedPart): string =>
+  `${effectiveCode(p) === null ? "from an older version (no code)" : LANG_NAMES[langOf(p)]} ${button("code", "Open the code")}`;
 
 export class Inspector {
   private lastKey = "";
+  /** The part of the Parts bin that is shown while nothing is selected. */
+  private bin: BinItem | null = null;
+  /** A slider is being dragged: the change is one undo step. */
+  private sliding = false;
+  private readonly body = document.createElement("div");
+  private readonly live = document.createElement("div");
 
   constructor(
-    private readonly host: HTMLElement,
+    host: HTMLElement,
     private readonly editor: Editor,
     private readonly deps: InspectorDeps,
-  ) {}
+  ) {
+    host.append(this.body, this.live);
+    host.addEventListener("change", (e) => this.onChange(e.target as HTMLElement));
+    host.addEventListener("input", (e) => this.onInput(e.target as HTMLElement));
+    host.addEventListener("click", (e) => this.onClick(e.target as HTMLElement));
+    host.addEventListener("keydown", (e) => {
+      const t = e.target;
+      if (!(t instanceof HTMLInputElement)) return;
+      // Esc leaves a box unchanged, Enter takes its value; the keys then work the circuit again.
+      if (e.key === "Escape") {
+        t.value = t.getAttribute("value") ?? "";
+        t.blur();
+        e.preventDefault();
+      } else if (e.key === "Enter") t.blur();
+    });
+    host.addEventListener("pointerover", (e) => {
+      const pin = (e.target as Element).closest<HTMLElement>(".ins-pin")?.dataset.pin;
+      const part = this.part;
+      this.deps.pointAt(pin && part ? { type: "pin", part: part.id, pin } : null);
+    });
+    host.addEventListener("pointerleave", () => this.deps.pointAt(null));
+  }
 
-  /** Redraws when the selection or the part changed; otherwise only refreshes live values. */
+  private get part(): PlacedPart | undefined {
+    const sel = this.editor.selection;
+    return sel?.type === "part" ? this.editor.part(sel.id) : undefined;
+  }
+
+  /** Shows what something in the Parts bin is, until something is selected. */
+  peek(item: BinItem): void {
+    this.bin = item;
+    this.update();
+  }
+
+  /** Shows the selection. Redraws only what changed. */
   update(): void {
     const ed = this.editor;
     const sel = ed.selection;
-    const part = sel?.type === "part" ? ed.part(sel.id) : undefined;
+    if (ed.selected.length) this.bin = null;
+    const part = this.part;
     const wire = sel?.type === "wire" ? ed.wire(sel.id) : undefined;
     const board = sel?.type === "breadboard" ? ed.breadboard(sel.id) : undefined;
-    const key = JSON.stringify([sel, part, wire, board, ed.project.breadboards.length, ed.connections?.nets.length, this.deps.sim() !== null]);
-    const typing = this.host.contains(document.activeElement) && document.activeElement?.tagName === "INPUT";
-    if (key !== this.lastKey && !typing) {
+    const key = JSON.stringify([ed.selected, part, wire, board, this.bin?.name, ed.project.breadboards.length, ed.project.parts.length, ed.project.wires.length, ed.connections]);
+    if (key !== this.lastKey) {
       this.lastKey = key;
-      if (part) this.showPart(part);
-      else if (wire) this.showWire(wire);
-      else if (board) this.showBreadboard(board.id);
-      else this.showNothing();
+      morph(
+        this.body,
+        part ? this.partHtml(part) : wire ? this.wireHtml(wire) : board ? this.boardHtml(board.id) : ed.selected.length ? this.severalHtml() : this.bin ? this.binHtml(this.bin) : this.emptyHtml(),
+      );
     }
     this.updateLive(part);
   }
 
-  private showNothing(): void {
+  // ---------- What is shown ----------
+
+  private head(title: string, sub: string, lock: boolean | null = null): string {
+    return `<div class="ins-head"><div class="ins-title">${title}</div><div class="ins-sub">${esc(sub)}</div>${
+      lock === null ? "" : `<button class="icon-btn ins-lock${lock ? " on" : ""}" data-act="lock" title="${lock ? "Locked in place. Click to let it move." : "Lock it in place"}" aria-pressed="${lock}">${lock ? icons.lock : icons.unlock}</button>`
+    }</div>`;
+  }
+
+  private emptyHtml(): string {
     const p = this.editor.project;
-    this.host.innerHTML = `
-      <div class="ins-head"><div class="ins-title">Workspace</div><div class="ins-sub">Nothing selected</div></div>
-      <section class="ins-sec"><h4>Contents</h4>
-        ${row("breadboards", String(p.breadboards.length))}
-        ${row("parts", String(p.parts.length))}
-        ${row("wires", String(p.wires.length))}
-      </section>
-      <section class="ins-sec tips"><h4>Tips</h4>
-        <ul>
-          <li>Drag a breadboard and parts from the Parts bin onto the workspace.</li>
-          <li>Click the edge of a breadboard to select it: drag to move it with its parts, Delete removes it.</li>
-          <li>Drag from a hole or pin to another to add a wire.</li>
-          <li>Drag the middle of a wire to bend it. Hold Shift for a right angle.</li>
-          <li>Press <b>Simulate</b> to see the circuit work.</li>
-        </ul>
-      </section>`;
+    return `${this.head("Nothing selected", `${p.parts.length} parts, ${p.wires.length} wires and ${p.breadboards.length} ${p.breadboards.length === 1 ? "breadboard" : "breadboards"}`)}
+      ${tips([
+        "Click a part to see its settings here.",
+        "Drag from a hole, a pin or a leg to another one to add a wire.",
+        "Drag a wire to bend it. Double-click a bend to remove it.",
+        "Point at a hole: everything connected to it lights up.",
+        "The end of a leg is <b class=\"good\">green</b> when it is connected and <b class=\"warn\">red</b> when it is not.",
+        "Double-click a board to write its code, and any other part to write a label.",
+        "Ctrl+A selects everything; then drag any of it to move it all.",
+      ])}`;
   }
 
-  private showBreadboard(id: string): void {
-    const b = this.editor.breadboard(id);
-    if (!b) return;
-    const kinds = this.deps.breadboards.filter(([k]) => k !== "none");
-    this.host.innerHTML = `
-      <div class="ins-head"><div class="ins-title">${esc(this.editor.breadboardLabel(b))}</div><div class="ins-sub">${esc(b.id.toUpperCase())}</div></div>
-      <section class="ins-sec"><h4>Placement</h4>
-        ${row("location", `${(b.x / 100).toFixed(2)}, ${(b.y / 100).toFixed(2)} in`)}
-      </section>
-      <section class="ins-sec"><h4>Properties</h4>
-        ${row("size", `<select id="ins-bb">${kinds.map(([k, n]) => `<option value="${k}" title="${esc(n)}"${k === b.kind ? " selected" : ""}>${esc(n.replace(/ \(.*$/, ""))}</option>`).join("")}</select>`)}
-      </section>
-      <section class="ins-sec tips"><h4>Tips</h4>
-        <ul>
-          <li>Drag the breadboard by its edge to move it. The parts plugged into it move with it.</li>
-          <li>Press Delete to remove it. Its wires go too; the parts stay. Ctrl+Z brings it back.</li>
-        </ul>
-      </section>`;
-    const bb = this.host.querySelector<HTMLSelectElement>("#ins-bb");
-    bb?.addEventListener("change", () => this.editor.setBreadboardKind(b.id, bb.value as BreadboardKind));
-  }
-
-  private showWire(w: Wire): void {
-    const end = (e: Wire["from"]): string => {
-      if (e.type === "hole") return `hole ${e.hole}`;
-      const p = this.editor.part(e.part);
-      return `${p ? this.editor.label(p) : e.part} ${e.pin.replace(/\.\d+$/, "")}`;
-    };
-    this.host.innerHTML = `
-      <div class="ins-head"><div class="ins-title">Wire</div><div class="ins-sub">${esc(w.id.toUpperCase())}</div></div>
-      <section class="ins-sec"><h4>Properties</h4>
-        ${row("colour", `<div class="ins-swatches">${this.deps.wireColors
-          .map(([n, c]) => `<button class="swatch${c === w.color ? " active" : ""}" data-color="${c}" title="${n}" style="--c:${c}"></button>`)
-          .join("")}</div>`)}
-        ${row("shape", `<select id="ins-shape"><option value="0"${w.curved ? "" : " selected"}>Straight</option><option value="1"${w.curved ? " selected" : ""}>Curved</option></select>`)}
-        ${row("bends", `${w.points.length} ${w.points.length ? '<button class="mini-btn" id="ins-unbend">Remove</button>' : ""}`)}
-      </section>
-      <section class="ins-sec"><h4>Connections</h4>
-        ${row("from", esc(end(w.from)))}
-        ${row("to", esc(end(w.to)))}
-      </section>
-      <section class="ins-sec live" hidden><h4>Simulation</h4><div class="ins-live"></div></section>`;
-    for (const b of this.host.querySelectorAll<HTMLButtonElement>(".swatch")) {
-      b.addEventListener("click", () => this.deps.setWireColor(b.dataset.color ?? w.color));
+  private binHtml(item: BinItem): string {
+    const add = `<button class="btn primary ins-add" data-act="add">Add to the circuit</button>`;
+    if (item.type === "breadboard") {
+      return `${this.head(esc(item.name), item.title.replace(/^.*\((.*)\)$/, "$1"))}<div class="ins-image">${breadboardIcon(item.layout)}</div>
+        <p class="ins-about">${BREADBOARD_ABOUT}</p>${add}`;
     }
-    const shape = this.host.querySelector<HTMLSelectElement>("#ins-shape");
-    shape?.addEventListener("change", () => this.editor.setWireCurved(w.id, shape.value === "1"));
-    this.host.querySelector("#ins-unbend")?.addEventListener("click", () => this.editor.setWirePoints(w.id, []));
+    const pins = item.def.pins.length <= 8 ? item.def.pins.map((q) => `<div class="ins-pin plain"><b>${esc(shortPin(q.name))}</b><span>${esc(pinTitle(item.def, q.name))}</span></div>`).join("") : "";
+    return `${this.head(esc(item.name), item.def.breadboardFriendly ? "Plugs into a breadboard" : "Joined with wires")}<div class="ins-image">${binPicture(item.def, item.props)}</div>
+      <p class="ins-about">${PART_INFO[item.def.kind]?.about ?? ""}</p>${add}${section("Pins", pins)}`;
   }
 
-  private showPart(p: PlacedPart): void {
-    const def = this.editor.defs.get(p.kind);
-    if (!def) return;
-    const label = this.editor.label(p);
+  private severalHtml(): string {
+    const ed = this.editor;
+    const wires = ed.selectedWires();
+    const parts = ed.selectedParts();
+    const color = wires.every((w) => w.color === wires[0]?.color) ? (wires[0]?.color ?? null) : null;
+    const locked = ed.selected.some((i) => i.type !== "wire") ? ed.selected.filter((i) => i.type !== "wire").every((i) => ed.isLocked(i)) : null;
+    const names = parts.slice(0, 12).map((p) => `<li>${esc(ed.label(p))}</li>`).join("");
+    return `${this.head("Several things", ed.describe(), locked)}
+      ${wires.length ? section("Wires", swatches(color) + row("Shape", `${button("straight", "Straight")} ${button("curved", "Curved")}`)) : ""}
+      ${parts.length ? section("Parts", `<ul class="ins-names">${names}${parts.length > 12 ? `<li>and ${parts.length - 12} more</li>` : ""}</ul>`) : ""}
+      ${tips(["Drag any of them to move them all.", "The Rotate and Flip buttons turn them together.", "Shift + click takes one out of the selection."])}`;
+  }
+
+  private boardHtml(id: string): string {
+    const b = this.editor.breadboard(id);
+    if (!b) return "";
+    const kinds = this.deps.breadboards.filter(([k]) => k !== "none");
+    return `${this.head(esc(this.editor.breadboardLabel(b)), "Breadboard", b.locked === true)}
+      <p class="ins-about">${BREADBOARD_ABOUT}</p>
+      ${section("Settings", row("Size", `<select data-set="size">${kinds.map(([k, n]) => `<option value="${k}" title="${esc(n)}"${k === b.kind ? " selected" : ""}>${esc(n.replace(/ \(.*$/, ""))}</option>`).join("")}</select>`))}
+      ${tips(["Drag its edge to move it with everything plugged into it.", "Delete removes it with its wires; the parts stay."])}`;
+  }
+
+  private endHtml(e: Endpoint): string {
+    if (e.type === "hole") {
+      const [board, hole] = e.hole.includes(":") ? (e.hole.split(":") as [string, string]) : ["bb1", e.hole];
+      const b = this.editor.project.breadboards.length > 1 ? this.editor.breadboard(board) : undefined;
+      return `hole ${esc(hole)}${b ? ` on ${esc(this.editor.breadboardLabel(b))}` : ""}`;
+    }
+    const p = this.editor.part(e.part);
+    return `${esc(p ? this.editor.label(p) : e.part)}, pin ${esc(shortPin(e.pin))}`;
+  }
+
+  private wireHtml(w: Wire): string {
+    return `${this.head("Wire", "")}
+      ${section("Settings", swatches(w.color) + row("Shape", `${button("straight", "Straight")} ${button("curved", "Curved")}${w.points.length ? ` ${button("unbend", "Remove bends")}` : ""}`))}
+      ${section("Connection", row("From", this.endHtml(w.from)) + row("To", this.endHtml(w.to)))}
+      ${tips(["Drag its end to another hole.", "Drag the wire to bend it; hold Shift for a right angle."])}`;
+  }
+
+  /** Pins in words: "Arduino Uno D13, Resistor 1 2". */
+  private pinNames(pins: string[]): string {
+    const list = pins.map((k) => {
+      const i = k.lastIndexOf(":");
+      const p = this.editor.part(k.slice(0, i));
+      return `${p ? this.editor.label(p) : k.slice(0, i)} pin ${shortPin(k.slice(i + 1))}`;
+    });
+    return esc(list.length > 5 ? `${list.slice(0, 5).join(", ")} and ${list.length - 5} more` : list.join(", "));
+  }
+
+  /** Each pin and what it is connected to. Of the big boards only the pins in use. */
+  private pinsHtml(p: PlacedPart, def: PartDef): string {
     const conn = this.editor.connections;
-    let connected = 0;
-    for (const pin of def.pins) {
+    let hidden = 0;
+    let joined = false;
+    const rows = def.pins.flatMap((pin) => {
       const k = `${p.id}:${pin.name}`;
       const net = conn?.nets.find((n) => n.pins.includes(k));
-      if (conn?.pinHoles[k] || (net && (net.pins.length > 1 || net.strips.length > 0))) connected++;
-    }
-    const m = 14;
-    const image = `<svg viewBox="${-m} ${-m} ${def.width + 2 * m} ${def.height + 2 * m}" preserveAspectRatio="xMidYMid meet">${drawPart(def, p.props, p.legs)}</svg>`;
-    this.host.innerHTML = `
-      <div class="ins-head"><div class="ins-title">${esc(label)}</div><div class="ins-sub">${esc(p.id.toUpperCase())}</div></div>
-      <div class="ins-image">${image}</div>
-      <section class="ins-sec"><h4>Placement</h4>
-        ${row("location", `<input type="number" step="0.1" id="ins-x" value="${(p.x / 100).toFixed(2)}"/><input type="number" step="0.1" id="ins-y" value="${(p.y / 100).toFixed(2)}"/><span class="unit">in</span>`)}
-        ${row("rotation", `<input type="number" step="any" id="ins-rot" value="${p.rotation}"/><span class="unit">°</span>`)}
-        ${row("flip", `${p.flipH ? "horizontal " : ""}${p.flipV ? "vertical" : ""}${!p.flipH && !p.flipV ? "none" : ""}`)}
-        ${LEGS[p.kind] ? row("legs", p.legs ? '<span>stretched or bent</span> <button class="mini-btn" id="ins-legs">Straighten</button>' : "drag a leg end to stretch it") : ""}
-      </section>
-      <section class="ins-sec"><h4>Properties</h4>${this.properties(p, def)}</section>
-      <section class="ins-sec"><h4>Connections</h4>
-        ${row("conn.", `${connected} of ${def.pins.length} pins connected`)}
-        ${row("type", def.breadboardFriendly ? "breadboard part" : "wired with jumper wires")}
-      </section>
-      <section class="ins-sec live" hidden><h4>Simulation</h4><div class="ins-live"></div></section>`;
-
-    this.host.querySelector("#ins-legs")?.addEventListener("click", () => this.editor.resetLegs(p.id));
-
-    // Placement edits.
-    const move = (): void => {
-      const x = Number((this.host.querySelector("#ins-x") as HTMLInputElement).value) * 100;
-      const y = Number((this.host.querySelector("#ins-y") as HTMLInputElement).value) * 100;
-      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-      this.editor.checkpoint();
-      this.editor.movePart(p.id, x, y);
-      this.editor.endMove();
-    };
-    this.host.querySelector("#ins-x")?.addEventListener("change", move);
-    this.host.querySelector("#ins-y")?.addEventListener("change", move);
-    const rot = this.host.querySelector<HTMLInputElement>("#ins-rot");
-    rot?.addEventListener("change", () => {
-      const v = Number(rot.value);
-      if (Number.isFinite(v)) this.editor.setRotation(p.id, v, this.deps.snap);
+      const hole = conn?.pinHoles[k];
+      const own = new Set(def.joined.find((g) => g.includes(pin.name))?.map((q) => `${p.id}:${q}`) ?? [k]);
+      const far = (net?.pins ?? []).filter((q) => !own.has(q));
+      const ok = far.length > 0;
+      joined ||= ok;
+      if (!ok && def.pins.length > 10) {
+        hidden++;
+        return [];
+      }
+      const where = hole ? `hole ${hole.replace(/^bb\d+:/, "")}` : "";
+      const text = ok ? this.pinNames(far) : where || net ? "nothing else yet" : "not connected";
+      return [
+        `<div class="ins-pin" data-pin="${esc(pin.name)}" title="${esc(pinTitle(def, pin.name))}"><i class="${ok ? "ok" : where ? "half" : ""}"></i><b>${esc(shortPin(pin.name))}</b><span>${where ? `<em>${where}</em> ` : ""}${text}</span></div>`,
+      ];
     });
+    const hint = conn?.hints.find((h) => h.part === p.id && (h.early || joined));
+    if (hint) rows.unshift(`<p class="ins-hint">${esc(hint.text)}</p>`);
+    if (hidden) rows.push(`<p class="muted ins-more">${hidden === def.pins.length ? "No pin is connected yet." : `${hidden} other pins are free.`}</p>`);
+    return rows.join("");
+  }
 
-    // Property edits: every control carries data-prop.
-    for (const c of this.host.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-prop]")) {
-      const prop = c.dataset.prop ?? "";
-      const apply = (): void => {
-        let v = c.value;
-        if (prop === "ohms" && p.kind === "resistor") {
-          const n = parseOhms(v);
-          if (n === null) {
-            c.classList.add("bad");
-            return;
-          }
-          v = String(n);
-        }
-        c.classList.remove("bad");
-        this.editor.setProp(p.id, prop, v);
-      };
-      c.addEventListener("change", apply);
-      if (c.type === "range") c.addEventListener("input", apply);
-    }
+  private partHtml(p: PlacedPart): string {
+    const def = this.editor.defs.get(p.kind);
+    if (!def) return "";
+    const name = `<input class="ins-name" data-set="name" value="${esc(this.editor.label(p))}" maxlength="40" spellcheck="false" aria-label="Name of this part" title="Click to give it your own name"/>`;
+    return `${this.head(name, def.name, p.props.locked === "1")}
+      <div class="ins-image">${partPicture(def, p)}</div>
+      <p class="ins-about">${PART_INFO[def.kind]?.about ?? ""}</p>
+      ${section("Settings", this.properties(p, def))}
+      ${section("Connections", this.pinsHtml(p, def))}
+      ${section("Label", this.labelHtml(p))}
+      ${section(
+        "Place",
+        row("Position", `<input type="number" step="0.1" data-set="x" aria-label="From the left" value="${(p.x / 100).toFixed(2)}"/><input type="number" step="0.1" data-set="y" aria-label="From the top" value="${(p.y / 100).toFixed(2)}"/><span class="unit">in</span>`) +
+          row("Angle", `<input type="number" step="any" data-set="angle" value="${p.rotation}"/><span class="unit">°</span>`) +
+          (LEGS[p.kind] && p.legs ? row("Legs", button("straighten", "Straighten the legs")) : ""),
+      )}`;
+  }
+
+  /** The coloured label beside the part. */
+  private labelHtml(p: PlacedPart): string {
+    if (!hasTag(p)) return row("", button("tag", "Add a label", "Write a label beside this part (F2)"));
+    return (
+      colorRow("tag", TAG_COLORS.map(([id, n, fill]) => [id, n, fill]), tagColor(p)[0]) +
+      row("Size", select("tagSize", TAG_SIZES.map(([id, n]) => [id, n]), TAG_SIZES.find(([, , s]) => s === tagSize(p))?.[0] ?? "m")) +
+      row("", `${button("tag", "Write in it", "F2")} ${button("untag", "Remove it")}`)
+    );
   }
 
   private properties(p: PlacedPart, def: PartDef): string {
     const v = (k: string, d: string): string => p.props[k] ?? d;
+    const code = runsCode(p.kind) ? row("Program", programText(p)) : "";
     switch (p.kind) {
       case "led":
-        return (
-          row("colour", select("color", Object.keys(LED_COLORS).map((c) => [c, c[0]?.toUpperCase() + c.slice(1)]), v("color", "red"))) +
-          row("package", "5 mm [THT]")
-        );
+        return row("Colour", select("color", Object.keys(LED_COLORS).map((c) => [c, `${c[0]?.toUpperCase()}${c.slice(1)}`]), v("color", "red")));
       case "resistor":
         return (
-          row("resistance", `<input list="e12" data-prop="ohms" value="${ohmsText(v("ohms", "220"))}"/><datalist id="e12">${E12.map((o) => `<option value="${ohmsText(o)}">`).join("")}</datalist>`) +
-          row("power", "0.25 W") +
-          row("tolerance", "±5%")
+          row("Resistance", `<input list="e12" data-prop="ohms" value="${ohmsText(v("ohms", "220"))}" title="Type any value, such as 220, 4.7k or 1M"/><datalist id="e12">${E12.map((o) => `<option value="${ohmsText(o)}">`).join("")}</datalist>`) +
+          row("Rating", "0.25 W, ±5%")
         );
       case "potentiometer":
         return (
-          row("max. resistance", select("ohms", ["1000", "10000", "50000", "100000"].map((o) => [o, ohmsText(o)]), v("ohms", "10000"))) +
-          row("knob", slider("position", v("position", "50"), "0", "100%"))
+          row("Value", select("ohms", ["1000", "10000", "50000", "100000"].map((o) => [o, ohmsText(o)]), v("ohms", "10000"))) +
+          row("Knob", slider("position", v("position", "50"), "0", "100%"))
         );
       case "ldr":
-        return row("light", slider("light", v("light", "50"), "dark", "bright")) + row("resistance", `about ${ohmsText(String(Math.round(10 ** (6 - (3.3 * Number(v("light", "50"))) / 100))))}`);
+        return row("Light", slider("light", v("light", "50"), "dark", "bright")) + row("Resistance", `about ${ohmsText(String(Math.round(10 ** (6 - (3.3 * Number(v("light", "50"))) / 100))))}`);
       case "hc-sr04":
-        return (
-          row("object at", `<div class="ins-slider"><span>2 cm</span><input type="range" min="2" max="400" step="1" data-prop="distance" value="${v("distance", "20")}"/><span>400 cm</span></div>`) +
-          row("distance", `${v("distance", "20")} cm`)
-        );
+        return row("Object", slider("distance", v("distance", "20"), "2 cm", "400 cm", 2, 400)) + row("Distance", `${esc(v("distance", "20"))} cm`);
       case "dht11":
         return (
-          row("temperature", `<div class="ins-slider"><span>0 °C</span><input type="range" min="0" max="50" step="1" data-prop="temp" value="${v("temp", "25")}"/><span>50 °C</span></div>`) +
-          row("humidity", `<div class="ins-slider"><span>20 %</span><input type="range" min="20" max="90" step="1" data-prop="humidity" value="${v("humidity", "60")}"/><span>90 %</span></div>`) +
-          row("reads", `${v("temp", "25")} °C, ${v("humidity", "60")} % RH`)
+          row("Temperature", slider("temp", v("temp", "25"), "0 °C", "50 °C", 0, 50)) +
+          row("Humidity", slider("humidity", v("humidity", "60"), "20 %", "90 %", 20, 90)) +
+          row("Reads", `${esc(v("temp", "25"))} °C, ${esc(v("humidity", "60"))} %`)
         );
       case "pir":
-        return row("movement", select("motion", [["0", "Nothing moving (OUT LOW)"], ["1", "Someone moving (OUT HIGH)"]], v("motion", "0")));
+        return row("Movement", select("motion", [["0", "Nothing moves (OUT is LOW)"], ["1", "Someone moves (OUT is HIGH)"]], v("motion", "0")));
       case "ir-sensor":
         return (
-          row("object at", `<div class="ins-slider"><span>1 cm</span><input type="range" min="1" max="30" step="1" data-prop="distance" value="${v("distance", "20")}"/><span>30 cm</span></div>`) +
-          row("range", select("range", ["3", "5", "10", "15", "20"].map((x) => [x, `${x} cm (set by the blue trimmer)`]), v("range", "10"))) +
-          row("output", "LOW when an object is within range")
+          row("Object", slider("distance", v("distance", "20"), "1 cm", "30 cm", 1, 30)) +
+          row("Range", select("range", ["3", "5", "10", "15", "20"].map((x) => [x, `${x} cm (the blue trimmer)`]), v("range", "10"))) +
+          row("Now", `object at ${esc(v("distance", "20"))} cm, OUT is ${Number(v("distance", "20")) <= Number(v("range", "10")) ? "LOW" : "HIGH"}`)
         );
       case "thermistor": {
         const t = Number(v("temp", "25"));
         const r = 10000 * Math.exp(3950 * (1 / (t + 273.15) - 1 / 298.15));
-        return (
-          row("heat", `<div class="ins-slider"><span>0 °C</span><input type="range" min="0" max="100" step="1" data-prop="temp" value="${t}"/><span>100 °C</span></div>`) +
-          row("resistance", `about ${ohmsText(String(Math.round(r)))} (10 kΩ at 25 °C)`)
-        );
+        return row("Heat", slider("temp", String(t), "0 °C", "100 °C")) + row("Resistance", `about ${ohmsText(String(Math.round(r)))} at ${t} °C`);
       }
       case "slide-switch":
-        return row("position", select("on", [["0", "Left (common to 1)"], ["1", "Right (common to 2)"]], v("on", "0")));
-      case "switch-spst":
-        return row("position", select("on", [["0", "Off (open)"], ["1", "On (closed)"]], v("on", "0")));
       case "switch-spdt":
-        return row("position", select("on", [["0", "Left (common to 1)"], ["1", "Right (common to 2)"]], v("on", "0")));
+        return row("Position", select("on", [["0", "Left (middle joined to 1)"], ["1", "Right (middle joined to 2)"]], v("on", "0")));
+      case "switch-spst":
+        return row("Position", select("on", [["0", "Off (open)"], ["1", "On (closed)"]], v("on", "0")));
       case "switch-dpdt":
-        return row("position", select("on", [["0", "Left (commons to 1a and 1b)"], ["1", "Right (commons to 2a and 2b)"]], v("on", "0")));
+        return row("Position", select("on", [["0", "Left (joined to 1a and 1b)"], ["1", "Right (joined to 2a and 2b)"]], v("on", "0")));
       case "battery-9v":
-        return row("voltage", select("volts", ["1.5", "3", "3.7", "4.5", "6", "9", "12"].map((x) => [x, `${x} V`]), v("volts", "9")));
+        return row("Voltage", select("volts", ["1.5", "3", "3.7", "4.5", "6", "9", "12"].map((x) => [x, `${x} V`]), v("volts", "9")));
       case "cell-aa":
-        return row("voltage", "1.5 V") + row("type", "AA alkaline, about 2 A at most") + row("tip", "Wire cells + to − in series to add their voltages.");
+        return row("Voltage", "1.5 V, about 2 A at most");
       case "cell-18650":
-        return row("voltage", "3.7 V") + row("type", "Li-ion 18650, 2500 mAh, about 5 A at most") + row("tip", "Two in series give 7.4 V, three give 11.1 V.");
+        return row("Voltage", "3.7 V, about 5 A at most");
       case "power-bank-5v":
-        return row("voltage", "5 V (USB)") + row("type", "Power bank, 2.1 A at most") + row("use", "Powers logic ICs and 5 V modules.");
+        return row("Voltage", "5 V, 2.1 A at most");
       case "dc-supply":
         return (
-          row("voltage", `<input type="number" min="0" max="30" step="0.1" data-prop="volts" value="${esc(v("volts", "5"))}"/> V`) +
-          row("current limit", `<input type="number" min="0.01" max="5" step="0.01" data-prop="current" value="${esc(v("current", "1"))}"/> A`) +
-          row("tip", "Double-click the supply to set it. If the circuit asks for more than the limit, the supply holds the current and the CC light comes on.")
+          row("Voltage", `<input type="number" min="0" max="30" step="0.1" data-prop="volts" value="${esc(v("volts", "5"))}"/><span class="unit">V</span>`) +
+          row("Current limit", `<input type="number" min="0.01" max="5" step="0.01" data-prop="current" value="${esc(v("current", "1"))}"/><span class="unit">A</span>`)
         );
-      case "push-button":
-      case "push-button-2pin":
-        return row("use", "While simulating, press and hold it with the mouse.");
       case "lcd-i2c":
         return (
-          row("line 1", `<input maxlength="16" data-prop="line1" value="${esc(v("line1", ""))}" placeholder="16 characters"/>`) +
-          row("line 2", `<input maxlength="16" data-prop="line2" value="${esc(v("line2", ""))}" placeholder="16 characters"/>`) +
-          row("address", select("address", ["0x27", "0x3F", "0x20", "0x38"].map((a) => [a, a]), v("address", "0x27"))) +
-          row("note", "A running program replaces the two lines above with what it writes.")
+          row("Address", select("address", ["0x27", "0x3F", "0x20", "0x38"].map((a) => [a, a]), v("address", "0x27"))) +
+          row("Line 1", `<input maxlength="16" data-prop="line1" value="${esc(v("line1", ""))}" placeholder="shown without a program"/>`) +
+          row("Line 2", `<input maxlength="16" data-prop="line2" value="${esc(v("line2", ""))}" placeholder="shown without a program"/>`)
         );
       case "crystal":
         return (
-          row("frequency", select("mhz", ["11.0592", "12", "16", "20", "24", "8", "4"].map((m) => [m, `${m} MHz`]), v("mhz", "11.0592"))) +
-          row(
-            "tip",
-            "8051: 11.0592 MHz gives exact serial baud rates (9600, 19200); 12 MHz gives 1 µs per machine cycle. ATmega: usually 16 MHz; the code is built for the speed chosen here.",
-          )
+          row("Frequency", select("mhz", ["11.0592", "12", "16", "20", "24", "8", "4"].map((m) => [m, `${m} MHz`]), v("mhz", "11.0592"))) +
+          row("Which one?", "8051: 11.0592 MHz for exact serial speeds. ATmega: usually 16 MHz. The code is built for the speed chosen here.")
         );
+      case "crystal-caps":
+        return row("Frequency", select("mhz", ["16", "11.0592", "12", "20", "24", "8", "4"].map((m) => [m, `${m} MHz`]), v("mhz", "16")));
       case "atmega8":
       case "atmega16":
       case "atmega32":
       case "atmega128": {
-        const prog = programText(p);
         const power: Record<string, string> = {
           atmega8: "VCC (pin 7) and AVCC (pin 20) to +5 V, GND (pins 8 and 22) to ground",
           atmega16: "VCC (pin 10) and AVCC (pin 30) to +5 V, GND (pins 11 and 31) to ground",
@@ -316,33 +360,19 @@ export class Inspector {
           atmega128: "VCC (pins 21 and 52) and AVCC (pin 64) to +5 V, GND (pins 22, 53 and 63) to ground",
         };
         return (
-          row("power", power[p.kind] ?? "") +
+          code +
+          row("Power", power[p.kind] ?? "") +
           row(
-            "clock",
-            select(
-              "clock",
-              [
-                ["crystal", "External crystal on XTAL1/XTAL2"],
-                ["rc8", "Internal 8 MHz"],
-                ["rc1", "Internal 1 MHz (new chip)"],
-              ],
-              v("clock", "crystal"),
-            ),
+            "Clock",
+            select("clock", [["crystal", "External crystal on XTAL1/XTAL2"], ["rc8", "Internal 8 MHz"], ["rc1", "Internal 1 MHz (new chip)"]], v("clock", "crystal")),
           ) +
-          row("tip", "The code in the Code tab is built for the clock chosen here. In AVR C, set F_CPU to the same speed.") +
-          row("program", prog)
+          row("Note", "The code is built for this clock. In AVR C, set F_CPU to the same speed.")
         );
       }
-      case "crystal-caps":
-        return (
-          row("frequency", select("mhz", ["16", "11.0592", "12", "20", "24", "8", "4"].map((m) => [m, `${m} MHz`]), v("mhz", "16"))) +
-          row("legs", "X, X and GND. The two 22 pF capacitors are built in: plug the two X legs into XTAL1 and XTAL2 and the GND leg into ground. Flip the part if GND is on the other side.")
-        );
       case "dev-8051":
       case "dev-atmega8":
       case "dev-atmega16":
       case "dev-atmega128": {
-        const prog = programText(p);
         const is51 = p.kind === "dev-8051";
         const chips: Array<[string, string]> | null = is51
           ? [["at89s52", "AT89S52"], ["at89c52", "AT89C52"], ["at89s51", "AT89S51"], ["at89c51", "AT89C51"]]
@@ -351,79 +381,138 @@ export class Inspector {
             : null;
         const mhz = is51 ? ["11.0592", "12", "16", "20", "24"] : ["16", "8", "12", "20"];
         return (
-          (chips ? row("chip", select("chip", chips, v("chip", chips[0]?.[0] ?? ""))) : "") +
-          row("crystal", select("mhz", mhz.map((m) => [m, `${m} MHz`]), v("mhz", "16"))) +
-          row(
-            "on board",
-            is51
-              ? "Crystal with two 22 pF capacitors, reset button, power LED, EA tied to +5 V"
-              : "Crystal with two 22 pF capacitors, reset button with 10 kΩ pull-up, power LED, AVCC tied to +5 V",
-          ) +
-          row("power", "USB (5 V) while simulating, or 5 V on the 5V pin") +
-          row("tip", is51 ? "Use 11.0592 MHz for exact serial baud rates." : "The code in the Code tab is built for the clock chosen here.") +
-          row("program", prog)
+          code +
+          (chips ? row("Chip", select("chip", chips, v("chip", chips[0]?.[0] ?? ""))) : "") +
+          row("Crystal", select("mhz", mhz.map((m) => [m, `${m} MHz`]), v("mhz", "16"))) +
+          row("Power", "USB (5 V) while simulating, or 5 V on the 5V pin") +
+          (is51 ? row("Note", "Use 11.0592 MHz for exact serial speeds.") : "")
         );
       }
       case "capacitor-ceramic":
-        return row(
-          "value",
-          select("pf", [["22", "22 pF"], ["33", "33 pF"], ["100", "100 pF"], ["1000", "1 nF"], ["10000", "10 nF"], ["100000", "100 nF"]], v("pf", "22")),
-        );
+        return row("Value", select("pf", [["22", "22 pF"], ["33", "33 pF"], ["100", "100 pF"], ["1000", "1 nF"], ["10000", "10 nF"], ["100000", "100 nF"]], v("pf", "22")));
       case "lcd-16x2":
-        return (
-          row("wiring", "VSS to GND, VDD to +5 V, V0 to a 10 kΩ potentiometer, RW to GND, A to +5 V and K to GND. Use D4 to D7 for 4-bit mode.") +
-          row("contrast", "Turn the potentiometer on V0 if the text is too faint or invisible.")
-        );
+        return row("Wiring", "VSS to GND, VDD to +5 V, V0 to a 10 kΩ potentiometer, RW to GND, A to +5 V and K to GND. D4 to D7 are enough.") + row("Contrast", "Turn the potentiometer on V0 if the text is faint.");
       case "oled-ssd1306":
-        return row("address", select("address", [["0x3C", "0x3C"], ["0x3D", "0x3D"]], v("address", "0x3C"))) + row("screen", "128 x 64 pixels, SSD1306 over I2C");
+        return row("Address", select("address", [["0x3C", "0x3C"], ["0x3D", "0x3D"]], v("address", "0x3C")));
       default:
         if (def.category === "chips") {
-          const prog = programText(p);
-          return (
-            row("power", "VCC (pin 40) to +5 V, GND (pin 20) to ground, EA (pin 31) to +5 V") +
-            row("clock", "Crystal between XTAL1 and XTAL2, 22 pF from each to ground") +
-            row("program", prog)
-          );
+          return code + row("Power", "VCC (pin 40) and EA (pin 31) to +5 V, GND (pin 20) to ground") + row("Clock", "Crystal between XTAL1 and XTAL2, 22 pF from each to ground");
         }
-        if (def.category === "boards") {
-          const prog = programText(p);
-          return row("power", "USB (5 V) while simulating") + row("program", prog);
-        }
-        return row("family", def.name);
+        if (def.category === "boards") return code + row("Power", "USB while simulating");
+        return "";
     }
   }
 
-  /** Live voltage and current while the simulation runs. */
-  private updateLive(part: PlacedPart | undefined): void {
-    const sec = this.host.querySelector<HTMLElement>(".ins-sec.live");
-    const box = this.host.querySelector<HTMLElement>(".ins-live");
-    const sim = this.deps.sim();
-    if (!sec || !box) return;
-    const st: PartState | undefined = part && sim ? sim.parts[part.id] : undefined;
-    if (!sim || !part) {
-      sec.hidden = true;
+  // ---------- What the student changes ----------
+
+  private onInput(t: HTMLElement): void {
+    const p = this.part;
+    if (!p || !(t instanceof HTMLInputElement) || t.type !== "range") return;
+    if (!this.sliding) {
+      this.sliding = true;
+      this.editor.checkpoint();
+    }
+    this.editor.setProp(p.id, t.dataset.prop ?? "", t.value, false);
+  }
+
+  private onChange(t: HTMLElement): void {
+    if (!(t instanceof HTMLInputElement || t instanceof HTMLSelectElement)) return;
+    const ed = this.editor;
+    const board = ed.selection?.type === "breadboard" ? ed.selection.id : null;
+    if (t.dataset.set === "size" && board) ed.setBreadboardKind(board, t.value as BreadboardKind);
+    const p = this.part;
+    if (!p) return;
+    if (this.sliding) {
+      this.sliding = false;
+      ed.endMove();
       return;
     }
-    sec.hidden = false;
-    const def = this.editor.defs.get(part.kind);
-    const pins = (def?.pins ?? []).map((pin) => [pin.name.replace(/\.\d+$/, ""), sim.pins[`${part.id}:${pin.name}`] ?? 0] as const);
-    let state = "—";
-    if (st) {
-      state = st.burnt ? "BURNT OUT" : st.hot ? "too hot!" : st.on ? "on" : "off";
-      if (part.kind === "led") state = st.burnt ? "BURNT OUT" : st.on ? `on, ${Math.round(st.level * 100)}% bright` : "off";
-    }
-    const rows: string[] = [];
-    if (st) {
-      rows.push(row("state", `<b class="${st.burnt || st.hot ? "warn" : st.on ? "good" : ""}">${state}</b>`));
-      if (def?.category !== "boards") {
-        rows.push(row("voltage", volts(st.voltage)));
-        rows.push(row("current", amps(st.current)));
-        rows.push(row("power", `${(Math.abs(st.voltage * st.current) * 1000).toFixed(1)} mW`));
-      } else {
-        rows.push(row("supplying", amps(st.current)));
+    const n = Number(t.value);
+    const bad = (): void => {
+      t.classList.add("bad");
+      t.title = "This value cannot be used.";
+    };
+    const { prop, set } = t.dataset;
+    if (set === "name") {
+      ed.setLabel(p.id, t.value);
+      t.value = ed.label(p);
+    } else if (set === "angle" && t.value !== "" && Number.isFinite(n)) this.deps.turn(p.id, n);
+    else if ((set === "x" || set === "y") && t.value !== "" && Number.isFinite(n)) {
+      ed.checkpoint();
+      ed.movePart(p.id, set === "x" ? n * 100 : p.x, set === "y" ? n * 100 : p.y);
+      ed.endMove();
+    } else if (prop === "ohms" && p.kind === "resistor") {
+      const ohms = parseOhms(t.value);
+      if (ohms === null) return bad();
+      ed.setProp(p.id, prop, String(ohms));
+      t.value = ohmsText(String(ohms));
+    } else if (prop && t.type === "number") {
+      if (t.value === "" || !Number.isFinite(n)) return bad();
+      const v = Math.min(Number((t as HTMLInputElement).max || n), Math.max(Number((t as HTMLInputElement).min || n), n));
+      ed.setProp(p.id, prop, String(v));
+      t.value = String(v);
+    } else if (prop) ed.setProp(p.id, prop, t.value);
+    else if (set) return bad();
+    t.classList.remove("bad");
+  }
+
+  private onClick(t: HTMLElement): void {
+    const b = t.closest<HTMLElement>("button");
+    const ed = this.editor;
+    const wires = ed.selectedWires().map((w) => w.id);
+    const p = this.part;
+    if (b?.dataset.color) this.deps.setWireColor(b.dataset.color);
+    if (b?.dataset.tag && p) ed.setProps(p.id, { tagColor: b.dataset.tag });
+    switch (b?.dataset.act) {
+      case "tag":
+        if (p) this.deps.editTag(p.id);
+        break;
+      case "untag":
+        if (p) ed.setProps(p.id, { tag: null });
+        break;
+      case "lock": {
+        const list = ed.selected.filter((i) => i.type !== "wire");
+        ed.setLocked(list, !list.every((i) => ed.isLocked(i)));
+        break;
       }
+      case "straight":
+      case "curved":
+        ed.setWireCurved(wires, b.dataset.act === "curved");
+        break;
+      case "unbend":
+        if (wires[0]) ed.setWirePoints(wires[0], []);
+        break;
+      case "straighten":
+        if (p) ed.resetLegs(p.id);
+        break;
+      case "code":
+        if (p) this.deps.editCode(p.id);
+        break;
+      case "add":
+        if (this.bin) this.deps.add(this.bin);
+        break;
     }
-    const pinRows = pins.length <= 8 ? pins.map(([n, v]) => row(`pin ${esc(n)}`, volts(v))).join("") : "";
-    box.innerHTML = rows.join("") + pinRows;
+  }
+
+  // ---------- While simulating ----------
+
+  private updateLive(part: PlacedPart | undefined): void {
+    const sim = this.deps.sim();
+    if (!sim || !part) {
+      if (this.live.childNodes.length) this.live.replaceChildren();
+      return;
+    }
+    const st: PartState | undefined = sim.parts[part.id];
+    const def = this.editor.defs.get(part.kind);
+    const pins = (def?.pins ?? []).map((pin) => [shortPin(pin.name), sim.pins[`${part.id}:${pin.name}`] ?? 0] as const);
+    let html = "";
+    if (st) {
+      const state = st.burnt ? "BURNT OUT" : st.hot ? "too hot!" : part.kind === "led" && st.on ? `on, ${Math.round(st.level * 100)}% bright` : st.on ? "on" : "off";
+      html += row("State", `<b class="${st.burnt || st.hot ? "warn" : st.on ? "good" : ""}">${state}</b>`);
+      if (def?.category === "boards") html += row("Supplies", amps(st.current));
+      else html += row("Voltage", volts(st.voltage)) + row("Current", amps(st.current)) + row("Power", `${(Math.abs(st.voltage * st.current) * 1000).toFixed(1)} mW`);
+    }
+    if (pins.length <= 8) html += pins.map(([n, v]) => row(`Pin ${esc(n)}`, volts(v))).join("");
+    morph(this.live, section("Now, while simulating", html));
   }
 }

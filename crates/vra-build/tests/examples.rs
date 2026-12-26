@@ -68,3 +68,23 @@ fn builds_all_examples() {
         failed.join("\n")
     );
 }
+
+/// The examples show how code should be laid out, so they get no such warning.
+#[test]
+fn examples_are_laid_out_well() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../vra-core/data/examples.json"
+    ))
+    .unwrap();
+    let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+    for b in v["boards"].as_array().unwrap() {
+        for it in b["items"].as_array().unwrap() {
+            let name = it["sourceName"].as_str().unwrap();
+            if !name.ends_with(".py") && !name.to_ascii_lowercase().ends_with(".a51") {
+                let d = vra_build::diag::layout_mistakes(it["source"].as_str().unwrap());
+                assert!(d.is_empty(), "{} {name}: {d:?}", b["id"]);
+            }
+        }
+    }
+}

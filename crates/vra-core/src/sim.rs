@@ -903,21 +903,9 @@ pub fn simulate(project: &Project, input: &SimInput) -> SimResult {
             .parts
             .iter()
             .find(|p| p.id == id)
-            .and_then(|p| defs.get(p.kind.as_str()).map(|d| (p, d)))
-            .map(|(p, d)| {
-                // The number at the end of the id: "9v1" is part 1.
-                let digits = p.id.len()
-                    - p.id
-                        .chars()
-                        .rev()
-                        .take_while(|ch| ch.is_ascii_digit())
-                        .count();
-                let n = &p.id[digits..];
-                if d.category == catalogue::Category::Boards {
-                    d.name.to_string()
-                } else {
-                    format!("{} {n}", d.name)
-                }
+            .and_then(|p| {
+                defs.get(p.kind.as_str())
+                    .map(|d| project::label(project, p, d))
             })
             .unwrap_or_else(|| id.to_string())
     };
@@ -1161,7 +1149,7 @@ pub fn simulate(project: &Project, input: &SimInput) -> SimResult {
                 state.hot = true;
                 result.warnings.push(format!(
                     "Too much current from the {} {} pin: {} mA (safe: {} mA). Check for a short circuit.",
-                    def.name,
+                    label(&p.id),
                     pin.split('.').next().unwrap_or(&pin),
                     round(i * 1000.0, 0),
                     round(max * 1000.0, 0)
@@ -1184,7 +1172,7 @@ pub fn simulate(project: &Project, input: &SimInput) -> SimResult {
                 result.warnings.push(format!(
                     "Pin {} of the {} gives {} mA, more than the safe 40 mA. Add a resistor.",
                     pin.name,
-                    def.name,
+                    label(&p.id),
                     round(i * 1000.0, 0)
                 ));
             }

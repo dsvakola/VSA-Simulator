@@ -19,6 +19,7 @@ interface ControlDef {
   more?: ControlDef[];
 }
 
+const esc = (t: string): string => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const fmtOhms = (r: number): string => ohmsText(String(r >= 1000 ? Math.round(r / 10) * 10 : Math.round(r)));
 
 export const CONTROLS: Record<string, ControlDef> = {
@@ -115,7 +116,6 @@ export const CONTROLS: Record<string, ControlDef> = {
   },
 };
 
-
 export class ControlPopup {
   private node: HTMLDivElement | null = null;
   private partId: string | null = null;
@@ -123,7 +123,16 @@ export class ControlPopup {
   constructor(
     private readonly host: HTMLElement,
     private readonly editor: Editor,
-  ) {}
+  ) {
+    // A click elsewhere on the workspace closes it.
+    host.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (!(e.target as Element).closest(".sim-control")) this.close();
+      },
+      true,
+    );
+  }
 
   /** Opens the control for a part near the pointer (client coordinates). */
   open(partId: string, clientX: number, clientY: number): void {
@@ -136,7 +145,7 @@ export class ControlPopup {
     const box = document.createElement("div");
     box.className = "sim-control";
     box.innerHTML = `
-      <div class="sc-head"><span>${c.title}</span><b>${this.editor.label(p)}</b><button class="sc-close" title="Close">×</button></div>
+      <div class="sc-head"><span>${c.title}</span><b>${esc(this.editor.label(p))}</b><button class="sc-close" title="Close (Esc)" aria-label="Close">×</button></div>
       ${sliders
         .map(
           (d) => `<div class="sc-body">
@@ -168,13 +177,18 @@ export class ControlPopup {
       };
       show(value);
       // One undo step for each drag of the slider.
-      range.addEventListener("pointerdown", () => this.editor.checkpoint());
+      let sliding = false;
       range.addEventListener("input", () => {
+        if (!sliding) this.editor.checkpoint();
+        sliding = true;
         const v = Number(range.value);
         show(v);
         this.editor.setProp(partId, d.prop, String(v), false);
       });
-      range.addEventListener("change", () => this.editor.endMove());
+      range.addEventListener("change", () => {
+        if (sliding) this.editor.endMove();
+        sliding = false;
+      });
     });
     box.querySelector(".sc-close")?.addEventListener("click", () => this.close());
 
@@ -203,9 +217,12 @@ export class ControlPopup {
     if (this.partId && !this.editor.part(this.partId)) this.close();
   }
 
-  close(): void {
+  /** Closes the control. False if none was open. */
+  close(): boolean {
+    const open = this.node !== null;
     this.node?.remove();
     this.node = null;
     this.partId = null;
+    return open;
   }
 }

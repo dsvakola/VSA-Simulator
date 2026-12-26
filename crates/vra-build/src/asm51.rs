@@ -490,7 +490,7 @@ fn direct(s: &str, ctx: &Ctx) -> Res<u8> {
     let v = eval(s, ctx)?;
     if !(0..=255).contains(&v) {
         return Err(format!(
-            "Address {v} is outside the internal RAM and registers (0 to FFH)."
+            "Address {v} is outside the internal RAM and registers (0 to FFH). For a number, write # before it."
         ));
     }
     Ok(v as u8)
@@ -734,12 +734,7 @@ pub fn assemble(src: &str) -> Result<Asm, Vec<Diagnostic>> {
             if ended {
                 break;
             }
-            let err = |m: String| Diagnostic {
-                severity: Severity::Error,
-                line: l.no,
-                column: 1,
-                message: m,
-            };
+            let err = |m: String| Diagnostic::new(Severity::Error, l.no, 1, m);
             // "NAME EQU value" and similar: the name comes first.
             let mut parts = l.rest.splitn(2, char::is_whitespace);
             let second = parts.next().unwrap_or("").to_ascii_uppercase();
@@ -851,18 +846,24 @@ pub fn assemble(src: &str) -> Result<Asm, Vec<Diagnostic>> {
                         }
                     }
                 }
+                "VOID" | "INT" | "UNSIGNED" | "CHAR" | "WHILE" | "FOR" | "IF" | "RETURN" => {
+                    errors.push(err(
+                        "This looks like C code. Choose C in the list of languages above the code."
+                            .to_string(),
+                    ));
+                }
                 w => errors.push(err(format!(
                     "Unknown instruction '{w}'. Check its spelling (for example MOV, SETB, SJMP)."
                 ))),
             }
         }
         if !ended && last && !lines.is_empty() {
-            warnings.push(Diagnostic {
-                severity: Severity::Warning,
-                line: 0,
-                column: 0,
-                message: "The program has no END line.".into(),
-            });
+            warnings.push(Diagnostic::new(
+                Severity::Warning,
+                0,
+                0,
+                "The program has no END line.",
+            ));
         }
         syms = new_syms;
         if last {

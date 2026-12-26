@@ -13,6 +13,7 @@ use tauri_plugin_opener::OpenerExt;
 use vra_core::breadboard::{BreadboardKind, BreadboardLayout};
 use vra_core::catalogue::{self, PartDef};
 use vra_core::examples;
+use vra_core::hints::{self, Hint};
 use vra_core::project::{self, Connections, Project};
 use vra_core::sim::{self, SimInput, SimResult};
 
@@ -60,10 +61,21 @@ fn get_catalogue() -> Vec<PartDef> {
     catalogue::catalogue()
 }
 
+/// The connections of a circuit, and hints about typical wiring mistakes.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Wiring {
+    #[serde(flatten)]
+    connections: Connections,
+    hints: Vec<Hint>,
+}
+
 /// Works out which pins and holes are joined in the current circuit.
 #[tauri::command]
-fn get_connections(project: Project) -> Connections {
-    project::connections(&project)
+fn get_connections(project: Project) -> Wiring {
+    let connections = project::connections(&project);
+    let hints = hints::hints(&project, &connections);
+    Wiring { connections, hints }
 }
 
 /// Solves the circuit: LED brightness, currents, voltages and warnings.
@@ -149,6 +161,30 @@ fn open_url(app: AppHandle, url: String) -> AppResult<()> {
         .map_err(|e| AppError::Open(e.to_string()))
 }
 
+/// Opens the window that tauri.conf.json describes. It is made here because
+/// Paste in the right-click menu of the code needs the clipboard, which the
+/// file cannot allow. Where the normal size does not fit on the screen (a small
+/// screen, or large Windows scaling) the window fills it.
+fn open_window(app: &tauri::App) -> tauri::Result<()> {
+    let Some(config) = app.config().app.windows.first() else {
+        return Ok(());
+    };
+    let window = tauri::WebviewWindowBuilder::from_config(app.handle(), config)?
+        .enable_clipboard_access()
+        .build()?;
+    if let Some(screen) = window.current_monitor()? {
+        // The title bar and borders come on top of the size of the page.
+        let room = screen
+            .work_area()
+            .size
+            .to_logical::<f64>(screen.scale_factor());
+        if room.width < config.width + 20.0 || room.height < config.height + 40.0 {
+            window.maximize()?;
+        }
+    }
+    window.show()
+}
+
 pub fn run() {
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -157,6 +193,7 @@ pub fn run() {
         .manage(compiler::Compiler::default())
         .setup(|app| {
             firmware::load_saved(app.handle());
+            open_window(app)?;
             compiler::warm_up(app.handle());
             Ok(())
         })

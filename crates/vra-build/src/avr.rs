@@ -303,6 +303,7 @@ pub fn build(o: &Options, progress: &(dyn Fn(Stage, f32) + Sync)) -> Result<Buil
             let src = work.join(file);
             fs::write(&src, o.code).map_err(io_err)?;
             let mut args = common(o);
+            warn_beginners(&mut args);
             args.extend(
                 [
                     "-g",
@@ -319,11 +320,12 @@ pub fn build(o: &Options, progress: &(dyn Fn(Stage, f32) + Sync)) -> Result<Buil
             args.push(elf.clone().into());
             args.push("-lm".into());
             let (ok, out) = run(&tools.gcc, &args, &work, o.cancel)?;
-            let d = diag::parse(&out, file, &[]);
+            let d = diag::parse(&out, file, o.code, &[]);
             if !ok {
                 return Err(code_error(d, &out));
             }
             warnings = d;
+            diag::add_layout_mistakes(&mut warnings, o.code);
             progress(Stage::Program, 1.0);
         }
         Lang::Arduino => {
@@ -336,17 +338,19 @@ pub fn build(o: &Options, progress: &(dyn Fn(Stage, f32) + Sync)) -> Result<Buil
             fs::write(&src, sketch::to_cpp(o.code, file)).map_err(io_err)?;
             let obj = work.join("sketch.ino.cpp.o");
             let mut args = cpp_flags(o, true);
+            warn_beginners(&mut args);
             args.extend(includes(o, &libs));
             args.push(src.into());
             args.push("-o".into());
             args.push(obj.clone().into());
             let (ok, out) = run(&tools.gxx, &args, &work, o.cancel)?;
             let names = library_names(o);
-            let d = diag::parse(&out, file, &names);
+            let d = diag::parse(&out, file, o.code, &names);
             if !ok {
                 return Err(code_error(d, &out));
             }
             warnings.extend(d);
+            diag::add_layout_mistakes(&mut warnings, o.code);
             progress(Stage::Linking, 0.0);
             let args = link_args(o, &elf, obj, lib_objs, core);
             let linker = match o.target.family {
@@ -358,7 +362,7 @@ pub fn build(o: &Options, progress: &(dyn Fn(Stage, f32) + Sync)) -> Result<Buil
                 eprintln!("link failed: {args:?}\n{out}");
             }
             if !ok {
-                return Err(code_error(diag::parse(&out, file, &names), &out));
+                return Err(code_error(diag::parse(&out, file, o.code, &names), &out));
             }
         }
     }
@@ -384,26 +388,16 @@ pub fn build(o: &Options, progress: &(dyn Fn(Stage, f32) + Sync)) -> Result<Buil
     progress(Stage::Linking, 1.0);
     let t = o.target;
     if flash > t.flash {
-        return Err(BuildError::Code(vec![Diagnostic {
-            severity: Severity::Error,
-            line: 0,
-            column: 0,
-            message: format!(
+        return Err(BuildError::Code(vec![Diagnostic::error(format!(
                 "The program is too big: it needs {flash} bytes of flash memory and the {} has {} bytes.",
                 t.name, t.flash
-            ),
-        }]));
+            ))]));
     }
     if ram > t.ram {
-        return Err(BuildError::Code(vec![Diagnostic {
-            severity: Severity::Error,
-            line: 0,
-            column: 0,
-            message: format!(
-                "The program's variables need {ram} bytes of RAM and the {} has {} bytes.",
-                t.name, t.ram
-            ),
-        }]));
+        return Err(BuildError::Code(vec![Diagnostic::error(format!(
+            "The program's variables need {ram} bytes of RAM and the {} has {} bytes.",
+            t.name, t.ram
+        ))]));
     }
     Ok(Build {
         hex,
@@ -582,15 +576,10 @@ fn esp_finish(
     let flash = image.len() as u32;
     let t = o.target;
     if flash > t.flash {
-        return Err(BuildError::Code(vec![Diagnostic {
-            severity: Severity::Error,
-            line: 0,
-            column: 0,
-            message: format!(
+        return Err(BuildError::Code(vec![Diagnostic::error(format!(
                 "The program is too big: it needs {flash} bytes of flash memory and the {} has {} bytes for programs.",
                 t.name, t.flash
-            ),
-        }]));
+            ))]));
     }
     Ok(Build {
         hex: String::new(),
@@ -640,16 +629,11 @@ fn code_error(d: Vec<Diagnostic>, out: &str) -> BuildError {
             .take(8)
             .collect::<Vec<_>>()
             .join("\n");
-        BuildError::Code(vec![Diagnostic {
-            severity: Severity::Error,
-            line: 0,
-            column: 0,
-            message: if text.is_empty() {
-                "The program could not be built.".into()
-            } else {
-                text
-            },
-        }])
+        BuildError::Code(vec![Diagnostic::error(if text.is_empty() {
+            "The program could not be built.".into()
+        } else {
+            text
+        })])
     }
 }
 
@@ -827,6 +811,25 @@ fn c_flags(o: &Options) -> Vec<OsString> {
         .map(OsString::from),
     );
     a
+}
+
+/// Turns on the warnings that help beginners, for the student's own code.
+fn warn_beginners(args: &mut Vec<OsString>) {
+    args.retain(|a| a != "-w");
+    args.extend(
+        [
+            // The ESP32 libraries ask for many more.
+            "-Wno-all",
+            "-Wno-extra",
+            "-Wno-deprecated-declarations",
+            "-Wparentheses",
+            "-Wempty-body",
+            "-Wunused-value",
+            "-Wuninitialized",
+            "-Wsequence-point",
+        ]
+        .map(OsString::from),
+    );
 }
 
 /// C++ flags; `lto` for the program itself (the core and libraries are built without).
@@ -1071,12 +1074,9 @@ fn compile_all(
                             .collect::<Vec<_>>()
                             .join("\n");
                         *failed.lock().unwrap_or_else(|e| e.into_inner()) =
-                            Some(BuildError::Code(vec![Diagnostic {
-                                severity: Severity::Error,
-                                line: 0,
-                                column: 0,
-                                message: format!("{name} could not be built:\n{msg}"),
-                            }]));
+                            Some(BuildError::Code(vec![Diagnostic::error(format!(
+                                "{name} could not be built:\n{msg}"
+                            ))]));
                         break;
                     }
                     Err(e) => {

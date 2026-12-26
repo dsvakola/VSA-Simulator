@@ -38,6 +38,8 @@ struct ItemData {
 pub struct ExampleItem {
     pub id: String,
     pub title: String,
+    /// What it does, in a line or two.
+    pub about: String,
 }
 
 /// The examples of one board or chip.
@@ -157,12 +159,30 @@ pub fn catalogue() -> Result<Vec<ExampleBoard>, String> {
                 .items
                 .into_iter()
                 .map(|i| ExampleItem {
+                    about: about(&i.source),
                     id: i.id,
                     title: i.title,
                 })
                 .collect(),
         })
         .collect())
+}
+
+/// What an example does: the lines below the title in the comment at its start,
+/// up to the first empty line.
+fn about(source: &str) -> String {
+    let lines: Vec<&str> = source
+        .lines()
+        .map(|l| {
+            l.trim()
+                .trim_start_matches([';', '*', '/', '"', '#'])
+                .trim()
+        })
+        .skip_while(|l| l.is_empty())
+        .skip(1)
+        .take_while(|l| !l.is_empty())
+        .collect();
+    lines.join(" ")
 }
 
 /// An example's circuit, ready to open, and its name.
@@ -173,6 +193,19 @@ pub fn open(board: &str, id: &str) -> Result<(String, Project), String> {
         .map_err(|_| "This example is damaged.".to_string())?;
     project::validate(&p)?;
     Ok((item.title.clone(), project::upgrade(p)))
+}
+
+/// Every example's circuit, with its place in the list as its name.
+#[cfg(test)]
+pub fn projects() -> Result<Vec<(String, Project)>, String> {
+    let mut all = Vec::new();
+    for b in bundle()?.boards {
+        for i in b.items {
+            let p: Project = serde_json::from_value(i.project).map_err(|e| e.to_string())?;
+            all.push((format!("{}/{}", b.id, i.id), project::upgrade(p)));
+        }
+    }
+    Ok(all)
 }
 
 /// An example's program source code.
@@ -200,6 +233,13 @@ mod tests {
                 let (name, p) =
                     open(&b.id, &i.id).unwrap_or_else(|e| panic!("{}/{}: {e}", b.id, i.id));
                 assert!(!name.is_empty());
+                assert!(
+                    i.about.ends_with('.') && (20..200).contains(&i.about.len()),
+                    "{}/{}: {:?}",
+                    b.id,
+                    i.id,
+                    i.about
+                );
                 assert!(!p.parts.is_empty(), "{}/{} has no parts", b.id, i.id);
                 let s = source(&b.id, &i.id).expect("source");
                 assert!(
