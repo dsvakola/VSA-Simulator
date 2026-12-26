@@ -168,7 +168,7 @@ export class Inspector {
       return `${this.head(esc(item.name), item.title.replace(/^.*\((.*)\)$/, "$1"))}<div class="ins-image">${breadboardIcon(item.layout)}</div>
         <p class="ins-about">${BREADBOARD_ABOUT}</p>${add}`;
     }
-    const pins = item.def.pins.length <= 8 ? item.def.pins.map((q) => `<div class="ins-pin plain"><b>${esc(shortPin(q.name))}</b><span>${esc(pinTitle(item.def, q.name))}</span></div>`).join("") : "";
+    const pins = item.def.pins.length <= 8 ? item.def.pins.map((q) => `<div class="ins-pin plain"><b>${esc(shortPin(q.name))}</b><span>${esc(pinTitle(item.def, q.name).replace(` (${shortPin(q.name)})`, ""))}</span></div>`).join("") : "";
     return `${this.head(esc(item.name), item.def.breadboardFriendly ? "Plugs into a breadboard" : "Joined with wires")}<div class="ins-image">${binPicture(item.def, item.props)}</div>
       <p class="ins-about">${PART_INFO[item.def.kind]?.about ?? ""}</p>${add}${section("Pins", pins)}`;
   }

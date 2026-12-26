@@ -307,9 +307,11 @@ function dht11(): string {
   // The blue case with its rows of openings.
   let holes = "";
   for (let y = 0; y < 7; y++) for (let x = 0; x < 3; x++) holes += `<rect x="${5 + x * 10.4}" y="${7 + y * 5}" width="9.2" height="2.7" rx="0.5"/>`;
+  const name = (x: number, n: string, size: number): string => text(x, size > 5 ? 45.6 : 44.9, n, size, "#ffffff", 'text-anchor="middle" font-weight="700"');
   return `${leg(5, 46, 60)}${leg(15, 46, 60)}${leg(25, 46, 60)}${leg(35, 46, 60)}
     <rect x="-1" y="0" width="42" height="48" rx="2" fill="#1f6fb8"/><rect x="0.4" y="1.4" width="39.2" height="43" rx="1.4" fill="#3f97dd"/>
-    <g fill="#174f86">${holes}</g><path d="M3 3.6h34" stroke="#fff" stroke-opacity="0.45" stroke-width="1.1" stroke-linecap="round"/>`;
+    <g fill="#174f86">${holes}</g><path d="M3 3.6h34" stroke="#fff" stroke-opacity="0.45" stroke-width="1.1" stroke-linecap="round"/>
+    <rect x="0.4" y="40.6" width="39.2" height="6" rx="0.8" fill="#174f86"/>${name(5, "+", 6)}${name(15, "DATA", 3.7)}${name(25, "NC", 3.7)}${name(35, "\u2212", 6)}`;
 }
 
 function pir(): string {

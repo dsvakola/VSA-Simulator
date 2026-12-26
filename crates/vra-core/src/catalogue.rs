@@ -481,7 +481,7 @@ pub fn catalogue() -> Vec<PartDef> {
     parts.push(simple(
         "thermistor",
         "Thermistor NTC",
-        Category::Inputs,
+        Category::Sensors,
         20.0,
         30.0,
         vec![pin("1", 5.0, 30.0), pin("2", 15.0, 30.0)],
@@ -489,7 +489,7 @@ pub fn catalogue() -> Vec<PartDef> {
     parts.push(simple(
         "ldr",
         "LDR",
-        Category::Inputs,
+        Category::Sensors,
         20.0,
         30.0,
         vec![pin("1", 5.0, 30.0), pin("2", 15.0, 30.0)],

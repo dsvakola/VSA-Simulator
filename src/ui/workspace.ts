@@ -2205,7 +2205,8 @@ export class Workspace {
       const def = p ? this.editor.defs.get(p.kind) : undefined;
       const full = def ? pinTitle(def, ep.pin) : "";
       const short = shortPin(ep.pin);
-      title = `${p ? this.editor.label(p) : ep.part} pin ${short}${full && full !== short ? `: ${full}` : ""}`;
+      // "+ (VCC): connect to 5V" has the name of the pin in it already.
+      title = `${p ? this.editor.label(p) : ep.part} pin ${full.includes(`(${short}`) || full.startsWith(short) ? full : `${short}${full ? `: ${full}` : ""}`}`;
       const hole = conn?.pinHoles[pinKey ?? ""];
       if (hole) title += ` (in hole ${this.holeText(hole)})`;
     }

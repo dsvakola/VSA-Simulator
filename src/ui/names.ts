@@ -80,21 +80,27 @@ export function partTitle(def: PartDef, props: Record<string, string>): string {
   }
 }
 
-const POLES: Record<string, string> = { "+": "Positive (+)", "-": "Negative (−)" };
+/** The + and − pins of parts say where they are to be connected. */
+const plus = (name: string, to = "5V"): string => `+ (${name}): connect to ${to}`;
+const minus = (name = "GND"): string => `− (${name}): connect to GND`;
+/** Parts that work from 3.3 V as well as from 5 V. */
+const EITHER = "5V or 3V3";
+
+const POLES: Record<string, string> = { "+": "+ (positive)", "-": "− (negative)" };
 const TWO_ENDS: Record<string, string> = { "1": "Terminal 1", "2": "Terminal 2" };
 const THROWS: Record<string, string> = { common: "Common", "1": "Throw 1", "2": "Throw 2" };
 
 const BY_KIND: Record<string, Record<string, string>> = {
-  led: { A: "Anode (+), the longer leg", K: "Cathode (−), the shorter leg" },
-  diode: { A: "Anode (+)", K: "Cathode (−), the striped end" },
-  "rgb-led": { R: "Red anode", G: "Green anode", B: "Blue anode", K: "Common cathode (−)" },
+  led: { A: "+ (anode), the longer, folded leg", K: "− (cathode), the shorter leg" },
+  diode: { A: "+ (anode)", K: "− (cathode), the striped end" },
+  "rgb-led": { R: "+ of red", G: "+ of green", B: "+ of blue", K: "− (common cathode): connect to GND" },
   npn: { E: "Emitter", B: "Base", C: "Collector" },
   pnp: { E: "Emitter", B: "Base", C: "Collector" },
   "battery-9v": POLES,
-  "rgb-led-2pin": { A: "Anode (+), the longer leg", K: "Cathode (−), the shorter leg" },
+  "rgb-led-2pin": { A: "+ (anode), the longer, folded leg", K: "− (cathode), the shorter leg" },
   "cell-aa": POLES,
   "cell-18650": POLES,
-  "power-bank-5v": { "+": "+5 V (USB VBUS)", "-": "GND (−)" },
+  "power-bank-5v": { "+": "+ (5 V)", "-": "− (GND)" },
   "dc-supply": POLES,
   capacitor: POLES,
   buzzer: POLES,
@@ -109,21 +115,23 @@ const BY_KIND: Record<string, Record<string, string>> = {
   "slide-switch": THROWS,
   "switch-spdt": THROWS,
   "switch-dpdt": { ca: "Common, pole A", "1a": "Throw 1, pole A", "2a": "Throw 2, pole A", cb: "Common, pole B", "1b": "Throw 1, pole B", "2b": "Throw 2, pole B" },
-  servo: { GND: "Ground (brown wire)", "V+": "Power +5 V (red wire)", SIG: "Signal (orange wire)" },
-  relay: { VCC: "Power +5 V", GND: "Ground", IN: "Control input" },
-  "hc-sr04": { VCC: "Power +5 V", TRIG: "Trigger input", ECHO: "Echo output", GND: "Ground" },
-  dht11: { VCC: "Power", DATA: "Data", NC: "Not connected", GND: "Ground" },
-  pir: { VCC: "Power", OUT: "Output (high on motion)", GND: "Ground" },
-  "ir-obstacle": { VCC: "Power (3.3–5 V)", GND: "Ground", OUT: "Output: LOW when an object is detected" },
+  servo: { GND: minus("brown wire"), "V+": plus("red wire"), SIG: "Signal (orange wire)" },
+  relay: { VCC: plus("VCC"), GND: minus(), IN: "Control input" },
+  "hc-sr04": { VCC: plus("VCC"), TRIG: "Trigger input", ECHO: "Echo output", GND: minus() },
+  dht11: { VCC: plus("VCC", EITHER), DATA: "Data", NC: "Not connected", GND: minus() },
+  pir: { VCC: plus("VCC"), OUT: "Output (high on motion)", GND: minus() },
+  "ir-obstacle": { VCC: plus("VCC", EITHER), GND: minus(), OUT: "Output: LOW when an object is detected" },
+  "lcd-i2c": { VCC: plus("VCC"), GND: minus() },
+  "oled-ssd1306": { VCC: plus("VCC", EITHER), GND: minus() },
   "capacitor-ceramic": TWO_ENDS,
   crystal: TWO_ENDS,
-  "crystal-caps": { X1: "Crystal leg: to XTAL1", X2: "Crystal leg: to XTAL2", GND: "Ground (both 22 pF capacitors)" },
+  "crystal-caps": { X1: "Crystal leg: to XTAL1", X2: "Crystal leg: to XTAL2", GND: `${minus()} (both 22 pF capacitors)` },
   "lcd-16x2": {
-    VSS: "Pin 1 · Ground (0 V)",
-    VDD: "Pin 2 · Power +5 V",
+    VSS: `Pin 1 · ${minus("VSS")}`,
+    VDD: `Pin 2 · ${plus("VDD")}`,
     V0: "Pin 3 · Contrast (potentiometer wiper; near 0 V = dark text)",
     RS: "Pin 4 · Register select (0 = command, 1 = character)",
-    RW: "Pin 5 · Read/Write (connect to ground to write)",
+    RW: "Pin 5 · Read/Write (connect to GND to write)",
     E: "Pin 6 · Enable (data is taken when E goes low)",
     D0: "Pin 7 · Data 0 (not used in 4-bit mode)",
     D1: "Pin 8 · Data 1 (not used in 4-bit mode)",
@@ -133,10 +141,12 @@ const BY_KIND: Record<string, Record<string, string>> = {
     D5: "Pin 12 · Data 5",
     D6: "Pin 13 · Data 6",
     D7: "Pin 14 · Data 7",
-    A: "Pin 15 · Backlight anode (+5 V)",
-    K: "Pin 16 · Backlight cathode (ground)",
+    A: "Pin 15 · + of the backlight: connect to 5V",
+    K: "Pin 16 · − of the backlight: connect to GND",
   },
   "74hc595": {
+    VCC: plus("VCC", EITHER),
+    GND: minus(),
     DS: "Serial data in",
     OE: "Output enable (active low)",
     STCP: "Latch clock",
@@ -147,13 +157,12 @@ const BY_KIND: Record<string, Record<string, string>> = {
 };
 
 const COMMON: Record<string, string> = {
-  GND: "Ground (0 V)",
-  VCC: "Power",
-  "5V": "5 V output",
-  "3V3": "3.3 V output",
-  VIN: "Power input (7–12 V)",
-  VBUS: "USB 5 V",
-  VSYS: "System power input",
+  GND: "− (GND, 0 V): for the − pins of parts",
+  "5V": "+ (5 V): for the + pins of parts",
+  "3V3": "+ (3.3 V): for the + pins of 3.3 V parts",
+  VIN: "+ (7–12 V): power input for the board",
+  VBUS: "+ (5 V from USB): for the + pins of 5 V parts",
+  VSYS: "+ (1.8–5.5 V): power input for the board",
   RESET: "Reset (active low)",
   RST: "Reset (active low)",
   EN: "Enable (reset)",
@@ -172,8 +181,8 @@ const ARDUINO_PWM = new Set([3, 5, 6, 9, 10, 11]);
 
 /** Pin numbers and special jobs of the 8051's 40-pin DIP. */
 const MCS51_PINS: Record<string, string> = {
-  VCC: "Pin 40 · Power +5 V",
-  GND: "Pin 20 · Ground (0 V)",
+  VCC: `Pin 40 · ${plus("VCC")}`,
+  GND: `Pin 20 · ${minus()}`,
   RST: "Pin 9 · Reset (high = reset; 10 µF to VCC and 8.2 kΩ to GND)",
   XTAL1: "Pin 19 · Crystal (22 pF to GND)",
   XTAL2: "Pin 18 · Crystal (22 pF to GND)",
@@ -223,9 +232,9 @@ function dipNumber(def: PartDef, pin: string): number {
 
 /** What the special pins of the ATmega chips do. */
 const AVR_CHIP_POWER: Record<string, string> = {
-  VCC: "+5 V supply",
-  GND: "Ground",
-  AVCC: "Supply for the ADC (and port A on the ATmega16/32): connect to +5 V",
+  VCC: plus("VCC"),
+  GND: minus(),
+  AVCC: `${plus("AVCC")} (feeds the ADC, and port A on the ATmega16/32)`,
   AREF: "ADC reference: leave open, or 100 nF to ground",
   RESET: "RESET: LOW resets the chip (pull-up inside; a button to ground resets it)",
   XTAL1: "Crystal (22 pF to ground)",
@@ -294,8 +303,8 @@ const DEV_AVR: Record<string, string> = { "dev-atmega8": "atmega8", "dev-atmega1
 /** Pin names on a development board's headers. */
 function devBoardPin(def: PartDef, pin: string): string {
   const base = pin.replace(/\.\d+$/, "");
-  if (base === "5V") return "Power +5 V (from USB while simulating)";
-  if (base === "GND") return "Ground";
+  if (base === "5V") return `${COMMON["5V"]} (from USB while simulating)`;
+  if (base === "GND") return COMMON.GND ?? base;
   if (def.kind === "dev-8051") {
     if (base === "RST") return "Reset (pin 9): the reset button pulls it to +5 V";
     return mcs51Pin({ ...def, kind: "at89s52" }, pin);
@@ -368,6 +377,8 @@ export function pinTitle(def: PartDef, pin: string): string {
   if (def.kind === "seven-segment-ca" && name.startsWith("COM")) return "Common anode (connect to + supply)";
   if (def.kind === "74hc595" && /^Q\d$/.test(name)) return `Output ${name}`;
   if (def.kind === "esp32-devkit" && /^D\d+$/.test(name)) return `GPIO ${name.slice(1)}`;
+  // These boards get their power from USB, and give its 5 V on this pin.
+  if (def.kind.startsWith("esp") && name === "VIN") return COMMON.VBUS ?? name;
   if (def.category === "boards" && /^D\d+$/.test(name)) return `Pin ${name}`;
   return COMMON[name] ?? name;
 }
