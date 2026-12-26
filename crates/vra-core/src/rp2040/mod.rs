@@ -179,6 +179,8 @@ pub struct Rp2040 {
     sio_oe: u32,
     /// Levels driven into the pins by the circuit.
     pub ext_in: u32,
+    /// Pins whose pull-up was on when the circuit gave those levels.
+    pulled: u32,
     last_in: u32,
     /// Pin settings changed since the last edge check.
     gpio_dirty: bool,
@@ -233,6 +235,7 @@ impl Rp2040 {
             sio_out: 0,
             sio_oe: 0,
             ext_in: 0,
+            pulled: 0,
             last_in: 0,
             gpio_dirty: true,
             last_ext: 0,
@@ -427,7 +430,17 @@ impl Rp2040 {
 
     // ----- GPIO -----
 
+    /// The levels of all pins have been set from the circuit as it is now.
+    pub fn levels_set(&mut self) {
+        self.pulled = (0..PINS)
+            .filter(|&i| matches!(self.pin_out(i), PinOut::Input { pull: 1 }))
+            .fold(0, |v, i| v | 1 << i);
+    }
+
     fn gpio_in(&self) -> u32 {
+        // A pull-up that was just switched on lifts its pin at once, before
+        // the circuit is looked at again (parts that talk on a pin win).
+        let settled = self.pulled | self.bus.driven() as u32;
         let ext = self.bus.apply(
             self.cycles as f64 / CYCLES_PER_US as f64,
             u128::from(self.ext_in),
@@ -438,7 +451,7 @@ impl Rp2040 {
             let level = match self.pin_out(i) {
                 PinOut::Digital(h) => h,
                 PinOut::Pwm(d) => d >= 0.5,
-                PinOut::Input { .. } => ext & bit != 0,
+                PinOut::Input { pull } => ext & bit != 0 || (pull == 1 && settled & bit == 0),
             };
             // Input enable in the pad.
             if level && self.pads[i] & 0x40 != 0 {

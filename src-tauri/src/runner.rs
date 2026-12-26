@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use tauri::ipc::Channel;
 use tauri::State;
 use vra_core::project::Project;
+use vra_core::pyhelp::Mistake;
 use vra_core::run::{Machine, RunOutput};
 use vra_core::sim::SimInput;
 
@@ -18,6 +19,8 @@ use crate::error::{AppError, AppResult};
 const SLICE_MS: f64 = 10.0;
 /// Send to the window at most this often.
 const SEND_EVERY: Duration = Duration::from_millis(33);
+/// Send the program time this often while nothing else happens.
+const CLOCK_EVERY: Duration = Duration::from_millis(100);
 
 struct Running {
     machine: Arc<Mutex<Machine>>,
@@ -103,10 +106,15 @@ fn run_loop(
             pending.serial.entry(board).or_default().push_str(&text);
         }
         pending.faults = out.faults;
+        pending.mistakes.extend(out.mistakes);
         pending.ms = out.ms;
-        let has_news =
-            pending.result.is_some() || !pending.serial.is_empty() || !pending.faults.is_empty();
-        if has_news && last_send.elapsed() >= SEND_EVERY {
+        let has_news = pending.result.is_some()
+            || !pending.serial.is_empty()
+            || !pending.faults.is_empty()
+            || !pending.mistakes.is_empty();
+        // Without news, the window still gets the program time now and then.
+        let due = if has_news { SEND_EVERY } else { CLOCK_EVERY };
+        if last_send.elapsed() >= due {
             if channel.send(std::mem::take(&mut pending)).is_err() {
                 break; // the window has gone
             }
@@ -162,6 +170,13 @@ pub fn run_serial(runner: State<'_, Runner>, board: String, text: String) -> App
         m.send_serial(&board, &text);
         Ok(())
     })
+}
+
+/// Looks for mistakes in the way a MicroPython program is written, without
+/// running it (the Check button). `kind` is the board's kind.
+#[tauri::command(async)]
+pub fn check_python(kind: String, code: String) -> AppResult<Option<Mistake>> {
+    vra_core::run::check_python(&code, &kind).map_err(AppError::Project)
 }
 
 /// The window was minimised or hidden (true), or shown again (false).

@@ -224,6 +224,7 @@ pub fn run() {
             runner::run_input,
             runner::run_serial,
             runner::run_pause,
+            runner::check_python,
             runner::run_stop,
             open_link,
             open_url

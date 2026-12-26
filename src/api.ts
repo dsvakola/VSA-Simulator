@@ -245,6 +245,22 @@ export interface RunOutput {
   /** Program time in milliseconds. */
   ms: number;
   faults: string[];
+  /** New mistakes that stopped MicroPython programs, by board part id. */
+  mistakes: Record<string, PythonMistake>;
+}
+
+/** What stopped a MicroPython program (mirrors Rust Mistake). */
+export interface PythonMistake {
+  /** The line in the student's code, from 1 (0 if there is none). */
+  line: number;
+  /** The place in that line, from 1 (0 for the whole line). */
+  column: number;
+  /** In plain words. */
+  message: string;
+  /** Python's own words. */
+  detail: string;
+  /** The program could not even start: it is not written as Python needs it. */
+  unreadable: boolean;
 }
 
 /** Starts the board programs; `onEvent` gets the circuit state and Serial text. */
@@ -257,6 +273,8 @@ export const runUpdate = (project: Project): Promise<void> => invoke("run_update
 export const runInput = (pressed: string[], burnt: string[]): Promise<void> => invoke("run_input", { pressed, burnt });
 export const runSerial = (board: string, text: string): Promise<void> => invoke("run_serial", { board, text });
 export const runStop = (): Promise<void> => invoke("run_stop");
+/** Looks for mistakes in a MicroPython program without running it; null if there are none. */
+export const checkPython = (kind: string, code: string): Promise<PythonMistake | null> => invoke("check_python", { kind, code });
 /** Pauses the programs while the window is minimised or hidden. */
 export const runPause = (paused: boolean): Promise<void> => invoke("run_pause", { paused });
 

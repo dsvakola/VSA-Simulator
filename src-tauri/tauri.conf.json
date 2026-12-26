@@ -17,7 +17,7 @@
         "width": 1280,
         "height": 800,
         "minWidth": 640,
-        "minHeight": 420,
+        "minHeight": 280,
         "center": true,
         "create": false,
         "visible": false,

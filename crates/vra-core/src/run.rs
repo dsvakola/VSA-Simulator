@@ -16,6 +16,7 @@ use crate::esp8266::{self, Esp8266};
 use crate::mcs51::{self, Mcs51};
 use crate::pins::{Device, PinBus, Target};
 use crate::project::{self, Project};
+use crate::pyhelp::{self, Mistake};
 use crate::rp2040::{self, Pico};
 use crate::sim::{self, PinDrive, Screen, SimInput, SimResult};
 
@@ -840,7 +841,8 @@ fn py_string(s: &str) -> String {
             '\r' => {}
             '\t' => o.push_str("\\t"),
             c if c.is_ascii() && !c.is_ascii_control() => o.push(c),
-            c => o.push_str(&format!("\\u{:04x}", c as u32)),
+            c if (c as u32) < 0x1_0000 => o.push_str(&format!("\\u{:04x}", c as u32)),
+            c => o.push_str(&format!("\\U{:08x}", c as u32)),
         }
     }
     o.push('\'');
@@ -860,6 +862,8 @@ struct PyRun {
     pending: Vec<u8>,
     /// Text of the error the program stopped with.
     error: String,
+    /// The window knows about that error.
+    told: bool,
     banner_skipped: bool,
 }
 
@@ -883,6 +887,7 @@ impl PyRun {
             libs: Default::default(),
             pending: Vec::new(),
             error: String::new(),
+            told: false,
             banner_skipped: false,
         })
     }
@@ -1008,26 +1013,31 @@ impl PyRun {
         String::from_utf8_lossy(&shown).replace('\r', "")
     }
 
-    /// A short message when the program stopped with an error.
-    fn fault(&self) -> Option<String> {
-        if let Some(f) = self.board.chip_fault() {
-            return Some(f);
+    /// The mistake that stopped the program, once.
+    fn take_mistake(&mut self, kind: &str) -> Option<Mistake> {
+        if self.stage != PyStage::Done || self.told {
+            return None;
         }
-        if self.stage == PyStage::Done && !self.error.is_empty() {
-            let last = self.error.lines().last().unwrap_or("").trim();
-            let line = self
-                .error
-                .lines()
-                .rev()
-                .find_map(|l| l.trim().strip_prefix("File \"<stdin>\", line "))
-                .and_then(|l| l.split(',').next());
-            return Some(match line {
-                Some(n) => format!("Python error on line {n}: {last}"),
-                None => format!("Python error: {last}"),
-            });
-        }
-        None
+        self.told = true;
+        pyhelp::explain(&self.error, &self.code, kind)
     }
+}
+
+/// Looks for mistakes in the way a MicroPython program is written, without
+/// running it. A Pico reads it for every board: the language is the same.
+pub fn check_python(code: &str, kind: &str) -> Result<Option<Mistake>, String> {
+    let code = code.replace("\r\n", "\n");
+    let reader = format!("compile({}, '<stdin>', 'exec')", py_string(&code));
+    let mut run = PyRun::new(&reader, "pico-w")?;
+    // Enough time to type 100 kB into the board.
+    for _ in 0..800 {
+        run.run(5.0);
+        run.take_output();
+        if run.stage == PyStage::Done {
+            return Ok(pyhelp::explain(&run.error, &code, kind));
+        }
+    }
+    Err("The code could not be checked. Press Simulate to run it.".into())
 }
 
 fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
@@ -1270,9 +1280,17 @@ impl BoardRun {
                     .as_ref()
                     .map(|f| format!("The {} stopped: {f}", r.m.variant.name()))
             }
-            Chip::Py(p) => p.fault(),
+            Chip::Py(p) => p.board.chip_fault(),
             Chip::Esp(e) => e.fault(),
             Chip::Esp8266(e) => e.fault(),
+        }
+    }
+
+    /// The mistake that stopped a MicroPython program, once.
+    fn take_mistake(&mut self) -> Option<Mistake> {
+        match &mut self.chip {
+            Chip::Py(p) => p.take_mistake(&self.kind),
+            _ => None,
         }
     }
 
@@ -1636,6 +1654,7 @@ impl BoardRun {
                     None => io.ext_drive &= !(1 << g),
                 }
             }
+            io.levels_set();
             return match io.pin_out(ESP32_LED) {
                 esp32::PinOut::Digital(true) => 1.0,
                 esp32::PinOut::Pwm(d) => d,
@@ -1657,6 +1676,7 @@ impl BoardRun {
                     None => io.ext_drive &= !(1 << g),
                 }
             }
+            io.levels_set();
             // The NodeMCU divides A0 so that 3.2 V reads as full scale.
             if let Some(v) = v("A0") {
                 io.adc = ((v / 3.2) * 1023.0).round().clamp(0.0, 1023.0) as u16;
@@ -1778,6 +1798,7 @@ impl BoardRun {
                         chip.adc[ch] = ((v / 3.3) * 4095.0).round().clamp(0.0, 4095.0) as u16;
                     }
                 }
+                chip.levels_set();
                 chip.adc_stale = false;
                 match chip.pin_out(PICO_LED) {
                     rp2040::PinOut::Digital(true) => 1.0,
@@ -1814,6 +1835,8 @@ pub struct RunOutput {
     pub ms: f64,
     /// A program stopped with a problem.
     pub faults: Vec<String>,
+    /// New mistakes that stopped MicroPython programs, by part id.
+    pub mistakes: BTreeMap<String, Mistake>,
 }
 
 /// Finds the servos, ultrasonic sensors and shift registers wired to each
@@ -2178,6 +2201,10 @@ impl Machine {
     /// circuit whenever the pins change (at most every 2 ms).
     pub fn step(&mut self, ms: f64) -> RunOutput {
         let mut out = RunOutput::default();
+        // The program's first look at a pin already finds the circuit there.
+        if self.last.is_none() {
+            out.result = Some(self.solve());
+        }
         let slice = 1.0f64;
         let mut left = ms;
         while left > 0.0 {
@@ -2197,7 +2224,7 @@ impl Machine {
                 .boards
                 .iter()
                 .any(|b| b.outs() != b.outs || b.parts_sig(now) != b.parts_sig || b.adc_waiting());
-            if ((changed || self.dirty) && self.since_solve >= 2.0) || self.last.is_none() {
+            if (changed || self.dirty) && self.since_solve >= 2.0 {
                 out.result = Some(self.solve());
             }
         }
@@ -2215,6 +2242,9 @@ impl Machine {
             }
             if let Some(f) = b.fault() {
                 out.faults.push(f);
+            }
+            if let Some(m) = b.take_mistake() {
+                out.mistakes.insert(b.id.clone(), m);
             }
         }
         out.ms = self.ms;
@@ -2517,6 +2547,71 @@ mod tests {
     }
 
     #[test]
+    fn a_button_nobody_presses_is_not_pressed_at_the_start() {
+        for board in [
+            "arduino-uno",
+            "arduino-mega",
+            "esp32",
+            "pico-w",
+            "8051",
+            "atmega8",
+            "atmega128",
+        ] {
+            let (_, p) = crate::examples::open(board, "02-Button").expect("example");
+            let button = p
+                .parts
+                .iter()
+                .find(|x| x.kind.starts_with("push-button"))
+                .expect("button")
+                .id
+                .clone();
+            let mut m = Machine::new(p, SimInput::default()).expect("machine");
+            let mut text = String::new();
+            let mut run = |m: &mut Machine, ms: usize| {
+                for _ in 0..ms / 10 {
+                    text.extend(m.step(10.0).serial.into_values());
+                }
+                std::mem::take(&mut text)
+            };
+            assert_eq!(run(&mut m, 700), "", "{board}");
+            m.set_input(vec![button], vec![]);
+            let pressed = run(&mut m, 300);
+            assert!(pressed.contains("Button pressed"), "{board}: {pressed:?}");
+        }
+    }
+
+    #[test]
+    fn a_python_mistake_is_told_once() {
+        let mut p = Project::default();
+        let code = "print('on')\nprint(1 / 0)\n";
+        p.parts.push(part("pico1", "pico-w", &[("program", code)]));
+        let mut m = Machine::new(p, SimInput::default()).expect("machine");
+        let mut told: Vec<Mistake> = Vec::new();
+        for _ in 0..40 {
+            let out = m.step(10.0);
+            assert!(out.faults.is_empty(), "{:?}", out.faults);
+            told.extend(out.mistakes.into_values());
+        }
+        assert_eq!(told.len(), 1, "{told:?}");
+        assert_eq!(told[0].line, 2);
+        assert_eq!(told[0].message, "A number cannot be divided by 0.");
+        assert_eq!(told[0].detail, "ZeroDivisionError: divide by zero");
+        assert!(!told[0].unreadable);
+    }
+
+    #[test]
+    fn python_is_checked_without_running_it() {
+        let good = "import time\nwhile True:\n    print('it\\'s \"on\"')\n    time.sleep(1)\n";
+        assert_eq!(check_python(good, "pico-w"), Ok(None));
+        let bad = "import time\r\nx = 1\r\nfor i in range(3)\r\n    print(i)\r\n";
+        let m = check_python(bad, "esp32-devkit")
+            .expect("checked")
+            .expect("a mistake");
+        assert_eq!(m.line, 3);
+        assert!(m.unreadable && m.message.starts_with("A colon"), "{m:?}");
+    }
+
+    #[test]
     fn python_errors_name_the_line_and_input_reaches_the_program() {
         let code = "name = input('Name? ')\nprint('Hi', name)\nprint(1 / 0)\n";
         let mut p = Project::default();
@@ -2530,11 +2625,6 @@ mod tests {
         assert!(text.contains("ZeroDivisionError"), "{text:?}");
         assert!(text.contains("--- Program ended ---"), "{text:?}");
         assert!(text.ends_with(">>> "), "{text:?}");
-        let out = m.step(10.0);
-        assert_eq!(
-            out.faults,
-            vec!["Python error on line 3: ZeroDivisionError: divide by zero".to_string()]
-        );
         // The REPL answers after the program ends.
         m.send_serial("pico1", "6*7\n");
         let text = pico_text(&mut m, 200.0);

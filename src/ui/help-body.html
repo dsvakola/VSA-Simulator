@@ -44,7 +44,7 @@
 <p>While you drag a part over the breadboard, green rings show the holes its legs will go into. A red ring marks a hole that is already used; the part then goes to the nearest free place when you let go. When you select a part, a green dot marks each connected pin and a red dot each free pin.</p>
 <ul>
 <li>Turn: <b>]</b> and <b>[</b> (or Ctrl+R and Ctrl+Shift+R), the toolbar, or right-click. Any angle can be typed in the Inspector.</li>
-<li>Flip: <b>|</b>, the toolbar, or right-click. Printed text stays readable.</li>
+<li>Flip: <b>Shift+\</b>, the toolbar, or right-click. Printed text stays readable.</li>
 <li>Move: drag the part, or press the arrow keys to move it hole by hole. Its wires go with it.</li>
 </ul>
 <h3>Wires</h3>
@@ -190,7 +190,7 @@
 </ul>
 <p><b>The editor</b> works like the Arduino IDE: line numbers, colours for the code, automatic indents, matching brackets, Undo and Redo (Ctrl+Z, Ctrl+Y), Find and replace (Ctrl+F), Go to line (Ctrl+Alt+G), comment lines on or off (Ctrl+/), and bigger or smaller text with Ctrl and the mouse wheel. <b>Right-click the code</b> for a menu with all of these, with Cut, Copy and Paste. Right-click a board's tab to change its language or copy all its code. The <b>Side by side</b> tab (Ctrl+3) shows the circuit beside the code.</p>
 <p>The code is saved with the project (.vsasim file), so a project opens with its programs. Examples open with their code too: change it and press Simulate to see what your change does.</p>
-<p><b>MicroPython</b> runs as soon as you press Simulate. The simulator already contains MicroPython for the Pico W and the ESP32. For the ESP8266, add the firmware once, as described below.</p>
+<p><b>MicroPython</b> runs as soon as you press Simulate. If the program stops with a mistake, a message over the circuit gives the line and says in plain words what is wrong: click the message to see that line in the code. Python&#x27;s own words are in the Shell. The simulator already contains MicroPython for the Pico W and the ESP32. For the ESP8266, add the firmware once, as described below.</p>
 <p><b>ESP8266 MicroPython firmware.</b> The MicroPython firmware for the ESP8266 is not included with VSA Simulator, because Espressif&#x27;s licence for the software inside it allows its use on ESP8266 chips only. You add it once:</p>
 <ol>
 <li>Choose <b>File &gt; ESP8266 MicroPython firmware…</b> (the same box opens by itself the first time you run a MicroPython program on the ESP8266 NodeMCU).</li>
@@ -321,7 +321,7 @@
 <tr><td>Duplicate, Delete</td><td>Ctrl+D, Del</td></tr>
 <tr><td>Move the selection one hole (five holes)</td><td>Arrow keys (with Shift)</td></tr>
 <tr><td>Rotate right, left</td><td>] or Ctrl+R, [ or Ctrl+Shift+R</td></tr>
-<tr><td>Flip left to right</td><td>|</td></tr>
+<tr><td>Flip left to right</td><td>Shift+\</td></tr>
 <tr><td>Write a label</td><td>F2</td></tr>
 <tr><td>Stretch or bend a leg</td><td>Alt + drag</td></tr>
 <tr><td>Simulate / Stop</td><td>F5 / Esc</td></tr>
@@ -357,6 +357,7 @@
 <tr><td>&quot;OSError: ENODEV&quot; with a display</td><td>Wrong address in the Inspector, or SDA and SCL swapped or not powered.</td></tr>
 <tr><td>&quot;TypeError: extra keyword arguments given&quot; on ESP8266</td><td>Use <code>I2C(sda=Pin(4), scl=Pin(5))</code> with no bus number.</td></tr>
 <tr><td>The program does not run</td><td>Check that the right language is chosen in the Code tab. Mistakes are listed under the code with their line numbers: correct them and press Simulate again.</td></tr>
+<tr><td>A MicroPython program stops</td><td>Click the message over the circuit: the code opens at the line with the mistake. Correct it and press Simulate again.</td></tr>
 <tr><td>Nothing appears in the Serial Monitor</td><td>Check <code>Serial.begin(9600)</code> (or <code>Serial.begin(115200)</code> on the ESP boards) in the program, and that nothing is wired to D0 or D1 on the Uno or Nano.</td></tr>
 <tr><td>Simulate shows &quot;Building…&quot; for a moment</td><td>The code is being built into a program. This is normal and takes about a second; the card above the breadboard shows the progress.</td></tr>
 <tr><td>An ESP program stops when it starts Wi-Fi</td><td>Wi-Fi and Bluetooth are not simulated. Leave out the Wi-Fi part to test the rest of the program.</td></tr>

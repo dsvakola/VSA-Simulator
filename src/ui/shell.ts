@@ -55,7 +55,7 @@ export function buildShell(): void {
       <div class="tb-group circuit-tools">
         ${tb("tb-rot-left", icons.rotateLeft, "Rotate left", "Turn 90° anticlockwise ( [ or Ctrl+Shift+R )")}
         ${tb("tb-rot-right", icons.rotate, "Rotate right", "Turn 90° clockwise ( ] or Ctrl+R )")}
-        ${tb("tb-flip-h", icons.flipH, "Flip H", "Mirror left to right ( | )")}
+        ${tb("tb-flip-h", icons.flipH, "Flip H", "Mirror left to right (Shift+\\)")}
         ${tb("tb-flip-v", icons.flipV, "Flip V", "Mirror top to bottom")}
         ${tb("tb-label", icons.tag, "Label", "Write a label beside the selected part (F2)")}
         ${tb("tb-delete", icons.trash, "Delete", "Delete what is selected (Del)")}

@@ -1066,6 +1066,8 @@ pub struct Avr {
     temp: u8,
     /// Levels the circuit puts on the input pins of each port.
     ext: [u8; MAX_PORTS],
+    /// Pull-ups that were on when the circuit gave those levels.
+    pulled: [u8; MAX_PORTS],
     /// ADC readings (0..1023) for channels 0..15.
     pub adc: [u16; 16],
     /// Bytes the program wrote to the first serial port (Serial).
@@ -1142,6 +1144,7 @@ impl Avr {
             timers: Default::default(),
             temp: 0,
             ext: [0; MAX_PORTS],
+            pulled: [0; MAX_PORTS],
             adc: [0; 16],
             serial_out: Vec::new(),
             aux_out: Default::default(),
@@ -1200,15 +1203,16 @@ impl Avr {
 
     // ---------- Pins seen from outside ----------
 
-    /// Sets the level the circuit puts on a port pin.
+    /// Sets the level that the circuit puts on a port pin, as the pin is now.
     pub fn set_input(&mut self, port: usize, bit: u8, high: bool) {
-        if let Some(p) = self.ext.get_mut(port) {
-            if high {
-                *p |= 1 << bit;
-            } else {
-                *p &= !(1 << bit);
-            }
-        }
+        let Some(&a) = self.mcu.ports.get(port) else {
+            return;
+        };
+        let m = 1 << bit;
+        let pull_ups = self.data[a + 2] & !self.data[a + 1];
+        let put = |p: &mut u8, on: bool| if on { *p |= m } else { *p &= !m };
+        put(&mut self.ext[port], high);
+        put(&mut self.pulled[port], pull_ups & m != 0);
     }
 
     /// What the chip does with a port pin.
@@ -1546,6 +1550,13 @@ impl Avr {
     fn pin_levels(&self) -> [u8; MAX_PORTS] {
         let n = self.mcu.ports.len();
         let mut ext = self.ext;
+        // A pull-up that was just switched on lifts its pin at once, before
+        // the circuit is looked at again: a button that nobody presses must
+        // not look pressed when the program starts.
+        for (p, e) in ext.iter_mut().enumerate().take(n) {
+            let a = self.mcu.ports[p];
+            *e |= self.data[a + 2] & !self.data[a + 1] & !self.pulled[p];
+        }
         if self.bus.driven() != 0 {
             let mut all = 0u128;
             for (p, e) in ext.iter().enumerate().take(n) {

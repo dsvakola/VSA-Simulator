@@ -302,6 +302,8 @@ export class CodeView {
   /** The running program is older than the code. */
   private changed = false;
   private noteTimer = 0;
+  /** Until then the message about a mistake stays in the status bar. */
+  private quietUntil = 0;
 
   constructor(
     private readonly host: HTMLElement,
@@ -458,7 +460,7 @@ export class CodeView {
       window.clearTimeout(this.noteTimer);
       this.noteTimer = window.setTimeout(() => this.showNote(), 400);
     }
-    if (u.selectionSet || u.docChanged || u.focusChanged) this.cursorStatus(u.view);
+    if (u.selectionSet || u.docChanged || (u.focusChanged && performance.now() > this.quietUntil)) this.cursorStatus(u.view);
   }
 
   private cursorStatus(v: EditorView): void {
@@ -551,7 +553,13 @@ export class CodeView {
     const head = document.createElement("div");
     head.className = "code-problems-head";
     head.textContent = `${[count(errors, "mistake"), count(list.length - errors, "warning")].filter(Boolean).join(", ")}. ${
-      old ? "The code has changed since: press Check to look again." : errors ? "Start with the first one: the others often come from it." : "The program can run."
+      old
+        ? "The code has changed since: press Check to look again."
+        : errors > 1
+          ? "Start with the first one: the others often come from it."
+          : errors
+            ? "Click it to go to its line."
+            : "The program can run."
     }`;
     const rows = list.map((p) => {
       const row = document.createElement("button");
@@ -576,6 +584,7 @@ export class CodeView {
 
   /** Puts the cursor on the first mistake of the shown board. */
   showFirstMistake(): void {
+    this.quietUntil = performance.now() + 400;
     this.render();
     const list = (this.shownId && this.problems.get(this.shownId)) || [];
     const p = list.find((q) => q.m.severity === "error" && q.from >= 0);

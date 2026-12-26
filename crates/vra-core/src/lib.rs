@@ -13,6 +13,7 @@ pub mod mcs51;
 pub mod pins;
 pub mod plc;
 pub mod project;
+pub mod pyhelp;
 pub mod rp2040;
 pub mod run;
 pub mod sim;

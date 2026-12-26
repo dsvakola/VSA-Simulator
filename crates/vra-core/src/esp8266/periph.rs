@@ -44,6 +44,8 @@ pub struct Periph {
     pub ext_in: u32,
     /// Pins driven by the outside circuit (others read their pull).
     pub ext_drive: u32,
+    /// Pins whose pull-up was on when the circuit gave those levels.
+    pub pulled: u32,
     /// Voltage on A0 as a 10-bit reading (0..1023 for 0..1 V on the chip).
     pub adc: u16,
     gpio_status: u32,
@@ -84,6 +86,7 @@ impl Periph {
             gpio_enable: 0,
             ext_in: 0,
             ext_drive: 0,
+            pulled: 0,
             adc: 0,
             gpio_status: 0,
             last_in: 0,
@@ -175,12 +178,30 @@ impl Periph {
         PinOut::Input { pull }
     }
 
+    /// The levels of all pins have been set from the circuit as it is now.
+    pub fn levels_set(&mut self) {
+        self.pulled = self.pull_ups(!0);
+    }
+
+    /// Those of the pins that are inputs with the pull-up on.
+    fn pull_ups(&self, of: u32) -> u32 {
+        (0..17)
+            .filter(|g| of >> g & 1 != 0)
+            .filter(|&g| matches!(self.pin_out(g), PinOut::Input { pull: 1 }))
+            .fold(0, |v, g| v | 1 << g)
+    }
+
     /// Levels the program reads from GPIO_IN (and GPIO16).
     pub fn gpio_in(&self) -> u32 {
-        let ext = self
-            .bus
-            .apply(self.ticks / 80.0, u128::from(self.ext_in & self.ext_drive))
-            as u32;
+        // A pull-up that was just switched on lifts its pin at once, before
+        // the circuit is looked at again: a button that nobody presses must
+        // not look pressed when the program starts.
+        let low = self.ext_drive & !self.ext_in & !self.pulled;
+        let lifted = if low != 0 { self.pull_ups(low) } else { 0 };
+        let ext = self.bus.apply(
+            self.ticks / 80.0,
+            u128::from((self.ext_in | lifted) & self.ext_drive),
+        ) as u32;
         let mut v = (ext & !self.gpio_enable) | (self.gpio_out & self.gpio_enable & 0xFFFF);
         // Open-drain outputs (I2C) read the line: a part may pull it low.
         let shared = self.gpio_enable & self.bus.driven() as u32 & 0xFFFF;

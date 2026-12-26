@@ -61,7 +61,8 @@ export interface WorkspaceEvents {
   /** Pointer position on the workspace, in inches. */
   onPointer: (x: number, y: number) => void;
   /** Click on an LDR, thermistor or potentiometer while simulating. */
-  onControl: (partId: string, clientX: number, clientY: number) => void;
+  /** The slider of an adjustable part is wanted; `at` is the part's place on the screen. */
+  onControl: (partId: string, at: DOMRect) => void;
   /** Double-click on a part that has a properties dialog (the DC supply). */
   onPartDialog: (partId: string) => void;
   /** Double-click on a board that runs a program. */
@@ -500,6 +501,10 @@ export class Workspace {
       const def = this.editor.defs.get(p.kind);
       if (def) boxes.push(this.partBox(p, def));
     }
+    // The bends of the wires that go around everything.
+    for (const w of this.editor.project.wires) {
+      for (const q of w.points) boxes.push({ minX: q.x, minY: q.y, maxX: q.x, maxY: q.y });
+    }
     return joinBoxes([...boxes, ...this.tagBoxes()]);
   }
 
@@ -529,12 +534,15 @@ export class Workspace {
       if (r.width > r.height * 1.2) b.minX -= ROOM.width;
       else b.minY -= ROOM.height;
     }
-    const pad = Math.min(40, r.width / 12, r.height / 12);
+    const side = Math.min(40, r.width / 12);
+    // More room above than below: the message of a running program stands there.
+    const top = Math.min(50, r.height / 8);
+    const bottom = Math.min(30, r.height / 12);
     const w = Math.max(b.maxX - b.minX, 300);
     const h = Math.max(b.maxY - b.minY, 200);
-    this.zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, (r.width - pad * 2) / w, (r.height - pad * 2) / h));
+    this.zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, (r.width - side * 2) / w, (r.height - top - bottom) / h));
     this.panX = r.width / 2 - ((b.minX + b.maxX) / 2) * this.zoom;
-    this.panY = r.height / 2 - ((b.minY + b.maxY) / 2) * this.zoom;
+    this.panY = (r.height + top - bottom) / 2 - ((b.minY + b.maxY) / 2) * this.zoom;
     this.apply();
   }
 
@@ -1230,7 +1238,7 @@ export class Workspace {
     }
     if (CONTROLS[p.kind]) {
       this.editor.select({ type: "part", id: p.id });
-      this.events.onControl(p.id, e.clientX, e.clientY);
+      this.events.onControl(p.id, (target.closest(".part-body") ?? target).getBoundingClientRect());
       return true;
     }
     if (TOGGLES.has(p.kind)) {

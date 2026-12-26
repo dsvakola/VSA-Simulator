@@ -93,7 +93,7 @@ export function buildMenus(app: App): (x: number, y: number, onTag: boolean) => 
       labelItem(),
       "-",
       { label: "Rotate", enabled: canTurn, submenu: turnItems },
-      { label: "Flip horizontal", shortcut: "|", enabled: canTurn, action: () => actions.flip("h") },
+      { label: "Flip horizontal", shortcut: "Shift+\\", enabled: canTurn, action: () => actions.flip("h") },
       { label: "Flip vertical", enabled: canTurn, action: () => actions.flip("v") },
       ...(one && LEGS[one.kind] ? [{ label: "Straighten the legs", enabled: () => one.legs !== undefined, action: () => editor.resetLegs(one.id) } as MenuItem] : []),
       "-",
@@ -160,7 +160,7 @@ export function buildMenus(app: App): (x: number, y: number, onTag: boolean) => 
   const severalItems = (): MenuItem[] => [
     ...(hasPart() ? ([labelItem(), "-"] as MenuItem[]) : []),
     { label: "Rotate", enabled: canTurn, submenu: () => turnItems().slice(0, 5) },
-    { label: "Flip horizontal", shortcut: "|", enabled: canTurn, action: () => actions.flip("h") },
+    { label: "Flip horizontal", shortcut: "Shift+\\", enabled: canTurn, action: () => actions.flip("h") },
     { label: "Flip vertical", enabled: canTurn, action: () => actions.flip("v") },
     { label: "Wire colour", enabled: hasWire, submenu: colorItems },
     lockItem(),

@@ -19,15 +19,26 @@ export interface MenuDef {
   items: () => MenuItem[];
 }
 
+/** The space kept free between a menu and the edges of the window. */
+const GAP = 4;
+
 let openPopup: HTMLElement | null = null;
 let onClosed: (() => void) | null = null;
+/** What had the keyboard before the menu opened. */
+let before: Element | null = null;
+/** Opens and closes the submenu of an item. */
+const submenus = new WeakMap<Element, { show: () => void; hide: () => void }>();
 
 export function closeMenus(): void {
-  openPopup?.remove();
+  if (!openPopup) return;
+  const had = document.activeElement;
+  const inMenu = openPopup.contains(had) || had?.classList.contains("menubar-item");
+  openPopup.remove();
   openPopup = null;
   const cb = onClosed;
   onClosed = null;
   cb?.();
+  if (inMenu && before instanceof HTMLElement && before.isConnected) before.focus();
 }
 
 function buildList(items: MenuItem[], close: () => void): HTMLElement {
@@ -56,24 +67,29 @@ function buildList(items: MenuItem[], close: () => void): HTMLElement {
     if (item.submenu) {
       const sub = item.submenu;
       let child: HTMLElement | null = null;
+      const hide = (): void => {
+        child?.remove();
+        child = null;
+        b.classList.remove("open");
+      };
       const show = (): void => {
         if (child || !enabled) return;
-        for (const other of list.querySelectorAll(":scope > .menu-item > .menu-popup")) other.remove();
+        for (const other of list.querySelectorAll(":scope > .menu-item.open")) submenus.get(other)?.hide();
         child = buildList(sub(), close);
         child.classList.add("sub");
+        b.classList.add("open");
         b.appendChild(child);
-        keepOnScreen(child);
+        putBeside(child, b);
       };
+      submenus.set(b, { show, hide });
+      b.setAttribute("aria-haspopup", "menu");
       b.addEventListener("pointerenter", show);
       b.addEventListener("click", (e) => {
         e.stopPropagation();
         show();
       });
       b.addEventListener("pointerleave", (e) => {
-        if (child && !child.contains(e.relatedTarget as Node)) {
-          child.remove();
-          child = null;
-        }
+        if (child && !child.contains(e.relatedTarget as Node)) hide();
       });
     } else {
       b.addEventListener("click", (e) => {
@@ -84,24 +100,39 @@ function buildList(items: MenuItem[], close: () => void): HTMLElement {
     }
     list.appendChild(b);
   }
-  // A list with no submenus may scroll when it is taller than the window
-  // (File > Examples). Lists holding submenus must not, or they clip them.
-  if (!items.some((i) => i !== "-" && i.submenu)) list.classList.add("leaf");
   return list;
 }
 
-/** Moves a popup back inside the window if it would stick out. */
-function keepOnScreen(node: HTMLElement): void {
-  const r = node.getBoundingClientRect();
-  if (r.right > window.innerWidth - 4) {
-    if (node.classList.contains("sub")) node.classList.add("left");
-    else node.style.left = `${Math.max(4, window.innerWidth - r.width - 4)}px`;
+/** Puts an open list at (x, y), or as near to it as the window allows. */
+function putAt(list: HTMLElement, x: number, y: number): void {
+  const r = list.getBoundingClientRect();
+  list.style.left = `${Math.max(GAP, Math.min(x, window.innerWidth - r.width - GAP))}px`;
+  list.style.top = `${Math.max(GAP, Math.min(y, window.innerHeight - r.height - GAP))}px`;
+}
+
+/** Puts a submenu beside its item. Without room at the right or at the left it
+ *  goes over the list it belongs to, whose left edge stays free, so the
+ *  pointer can still go down that list. */
+function putBeside(sub: HTMLElement, item: HTMLElement): void {
+  const own = item.closest(".menu-popup")?.getBoundingClientRect();
+  if (!own) return;
+  const { width } = sub.getBoundingClientRect();
+  const room = window.innerWidth - GAP;
+  let x = own.right - 5;
+  if (x + width > room) x = own.left - width + 5;
+  if (x < GAP) {
+    x = Math.max(room - width, own.left + 44);
+    sub.style.maxWidth = `${room - x}px`;
   }
-  if (r.bottom > window.innerHeight - 4) {
-    const top = Math.max(4, window.innerHeight - r.height - 4);
-    if (node.classList.contains("sub")) node.style.top = `${top - r.top}px`;
-    else node.style.top = `${top}px`;
-  }
+  putAt(sub, x, item.getBoundingClientRect().top - 5);
+}
+
+/** Puts a new list in the window and makes it the open menu. */
+function openAt(list: HTMLElement, x: number, y: number): void {
+  before = document.activeElement;
+  document.body.appendChild(list);
+  openPopup = list;
+  putAt(list, x, y);
 }
 
 /** Shows a menu at a screen position (right-click). */
@@ -109,11 +140,7 @@ export function showContextMenu(items: MenuItem[], x: number, y: number): void {
   closeMenus();
   const list = buildList(items, closeMenus);
   list.classList.add("context");
-  list.style.left = `${x}px`;
-  list.style.top = `${y}px`;
-  document.body.appendChild(list);
-  openPopup = list;
-  keepOnScreen(list);
+  openAt(list, x, y);
 }
 
 /** Builds the menu bar into `host`. */
@@ -128,12 +155,17 @@ export function buildMenuBar(host: HTMLElement, menus: MenuDef[]): void {
     b.classList.add("open");
     const list = buildList(m.items(), closeMenus);
     const r = b.getBoundingClientRect();
-    list.style.left = `${r.left}px`;
-    list.style.top = `${r.bottom}px`;
-    document.body.appendChild(list);
-    openPopup = list;
-    keepOnScreen(list);
+    // The menu bar stays free, also in a low window.
+    list.style.maxHeight = `${window.innerHeight - r.bottom - GAP}px`;
+    openAt(list, r.left, r.bottom);
     onClosed = () => b.classList.remove("open");
+  };
+  /** From the arrow keys: the menu at the left or right of the open one. */
+  stepBar = (by) => {
+    const i = buttons.findIndex((b) => b.classList.contains("open"));
+    if (i < 0) return;
+    open((i + by + buttons.length) % buttons.length);
+    focusItem(openPopup, 1);
   };
   menus.forEach((m, i) => {
     const b = document.createElement("button");
@@ -152,6 +184,37 @@ export function buildMenuBar(host: HTMLElement, menus: MenuDef[]): void {
   });
 }
 
+// ---------- The keyboard in an open menu ----------
+
+let stepBar: ((by: number) => void) | null = null;
+
+/** Gives the keyboard to the next item of a list, from the one that has it. */
+function focusItem(list: HTMLElement | null | undefined, by: 1 | -1): void {
+  const items = [...(list?.querySelectorAll<HTMLButtonElement>(":scope > .menu-item:not(:disabled)") ?? [])];
+  const i = items.findIndex((b) => b === document.activeElement);
+  items[i < 0 ? (by > 0 ? 0 : items.length - 1) : (i + by + items.length) % items.length]?.focus();
+}
+
+/** The arrow keys walk through the open menu. True if the key was used. */
+function walk(key: string): boolean {
+  const at = document.activeElement?.closest<HTMLElement>(".menu-item");
+  const item = at && openPopup?.contains(at) ? at : null;
+  const list = item?.closest<HTMLElement>(".menu-popup") ?? openPopup;
+  if (key === "ArrowDown") focusItem(list, 1);
+  else if (key === "ArrowUp") focusItem(list, -1);
+  else if ((key === "ArrowRight" || key === "Enter" || key === " ") && item && submenus.has(item)) {
+    submenus.get(item)?.show();
+    focusItem(item.querySelector<HTMLElement>(":scope > .menu-popup"), 1);
+  } else if (key === "ArrowLeft" && list !== openPopup) {
+    const owner = list?.parentElement;
+    owner?.focus();
+    if (owner) submenus.get(owner)?.hide();
+  } else if (key === "ArrowRight") stepBar?.(1);
+  else if (key === "ArrowLeft") stepBar?.(-1);
+  else return false;
+  return true;
+}
+
 // Close on any click outside, on Esc, and when the window loses focus.
 // Capture phase, so a right-click can close the old menu before opening a new one.
 document.addEventListener(
@@ -165,11 +228,11 @@ document.addEventListener(
 document.addEventListener(
   "keydown",
   (e) => {
-    if (e.key === "Escape" && openPopup) {
-      closeMenus();
-      e.stopPropagation();
-      e.preventDefault();
-    }
+    if (!openPopup) return;
+    if (e.key === "Escape") closeMenus();
+    else if (!walk(e.key)) return;
+    e.stopPropagation();
+    e.preventDefault();
   },
   true,
 );

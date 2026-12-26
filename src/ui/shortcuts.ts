@@ -21,7 +21,7 @@ const LIST: Array<[string, Array<[string, string]>]> = [
       ["Arrow keys", "Move the selection one hole (with Shift: five holes)"],
       ["]  or Ctrl+R", "Rotate right"],
       ["[  or Ctrl+Shift+R", "Rotate left"],
-      ["|", "Flip left to right"],
+      ["Shift+\\", "Flip left to right"],
       ["Ctrl+X, Ctrl+C, Ctrl+V", "Cut, copy, paste"],
       ["Ctrl+D", "Duplicate"],
       ["Del", "Delete"],

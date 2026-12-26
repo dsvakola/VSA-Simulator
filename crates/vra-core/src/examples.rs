@@ -107,6 +107,19 @@ fn lang_of(kind: &str, source_name: &str) -> &'static str {
     }
 }
 
+/// The example that has this program: files of examples saved by older
+/// versions do not name it. The board's own examples come first.
+fn find_program<'a>(b: &'a Bundle, kind: &str, program: &str) -> Option<&'a ItemData> {
+    let same = |i: &&ItemData| {
+        i.project["parts"].as_array().is_some_and(|l| {
+            l.iter()
+                .any(|p| p["props"]["program"].as_str() == Some(program))
+        })
+    };
+    let own = b.boards.iter().filter(|x| x.id == kind);
+    own.chain(&b.boards).flat_map(|x| &x.items).find(same)
+}
+
 /// Gives each board its code for the Code tab. Boards from an example get the
 /// example's source; a MicroPython program saved by an older version is its
 /// own code. Boards that already have code are left alone.
@@ -116,11 +129,20 @@ pub fn attach_code(project: &mut Project) {
         if p.props.contains_key("code") {
             continue;
         }
-        if let Some(src) = p.props.get("exampleSource").cloned() {
+        let source = p.props.get("exampleSource").cloned();
+        let program = p.props.get("program").cloned();
+        if source.is_some() || program.is_some() {
             let b = bundle_cache.get_or_insert_with(|| bundle().ok());
             let Some(b) = b.as_ref() else { continue };
-            let (board, id) = src.split_once('/').unwrap_or((src.as_str(), ""));
-            if let Ok(item) = find(b, board, id) {
+            let item = match (&source, &program) {
+                (Some(src), _) => {
+                    let (board, id) = src.split_once('/').unwrap_or((src.as_str(), ""));
+                    find(b, board, id).ok()
+                }
+                (None, Some(program)) => find_program(b, &p.kind, program),
+                (None, None) => None,
+            };
+            if let Some(item) = item {
                 let lang = lang_of(&p.kind, &item.source_name);
                 if p.props.contains_key("program") {
                     p.props
@@ -286,6 +308,29 @@ mod tests {
                     i.id
                 );
             }
+        }
+    }
+
+    #[test]
+    fn example_files_without_a_name_get_their_code() {
+        for (board, id) in [
+            ("arduino-uno", "02-Button"),
+            ("arduino-nano", "02-Button"),
+            ("8051", "01-Blink"),
+        ] {
+            let (_, mut p) = open(board, id).expect("open");
+            let s = source(board, id).expect("source");
+            for part in &mut p.parts {
+                for key in ["exampleSource", "code", "codeLang", "programOf"] {
+                    part.props.remove(key);
+                }
+            }
+            attach_code(&mut p);
+            let has_code = p
+                .parts
+                .iter()
+                .any(|q| q.props.get("code") == Some(&s.text) && q.props.contains_key("programOf"));
+            assert!(has_code, "{board}/{id}");
         }
     }
 

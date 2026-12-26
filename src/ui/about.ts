@@ -23,7 +23,7 @@ function build(info: AppInfo, onError: (msg: string) => void): HTMLDialogElement
         <p class="muted">Version ${escape(info.version)}</p>
       </div>
     </div>
-    <p>A circuit simulator for school and college students, researchers and hobbyists. Build circuits on a breadboard with Arduino Uno, Nano and Mega 2560, ESP32, ESP8266, Raspberry Pi Pico W, 8051 and ATmega chips, then load your program and watch it run.</p>
+    <p>A circuit simulator for school and college students, researchers and hobbyists. Build circuits on a breadboard with Arduino Uno, Nano and Mega 2560, ESP32, ESP8266, Raspberry Pi Pico W, 8051 and ATmega chips, write their programs, and watch them run.</p>
     <div class="about-dev">
       <img class="about-logo" src="${logoUrl}" width="96" height="96" alt="Vidyasagar Academy logo" />
       <div>

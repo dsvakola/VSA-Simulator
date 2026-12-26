@@ -346,6 +346,7 @@ impl Esp8266 {
         fresh.sys.io.serial_out = std::mem::take(&mut old.io.serial_out);
         fresh.sys.io.ext_in = old.io.ext_in;
         fresh.sys.io.ext_drive = old.io.ext_drive;
+        fresh.sys.io.pulled = old.io.pulled;
         fresh.sys.io.adc = old.io.adc;
         fresh.sys.io.ticks = old.io.ticks;
         fresh.sys.rom.log = std::mem::take(&mut old.rom.log);

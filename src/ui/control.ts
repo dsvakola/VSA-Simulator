@@ -58,7 +58,7 @@ export const CONTROLS: Record<string, ControlDef> = {
   },
   "hc-sr04": {
     prop: "distance",
-    title: "Object in front of the ultrasonic sensor",
+    title: "Object in front",
     min: 2,
     max: 400,
     start: 20,
@@ -93,7 +93,7 @@ export const CONTROLS: Record<string, ControlDef> = {
   },
   pir: {
     prop: "motion",
-    title: "Movement in front of the PIR sensor",
+    title: "Movement in front",
     min: 0,
     max: 1,
     start: 0,
@@ -104,7 +104,7 @@ export const CONTROLS: Record<string, ControlDef> = {
   },
   "ir-sensor": {
     prop: "distance",
-    title: "Object in front of the IR sensor",
+    title: "Object in front",
     min: 1,
     max: 30,
     start: 20,
@@ -115,6 +115,10 @@ export const CONTROLS: Record<string, ControlDef> = {
       v <= Number(props.range ?? "10") ? "object detected: OUT is LOW, OBS light on" : `nothing detected: OUT is HIGH (range ${props.range ?? "10"} cm)`,
   },
 };
+
+/** Space between the part and its control, and between the control and the edge (px). */
+const GAP = 16;
+const EDGE = 8;
 
 export class ControlPopup {
   private node: HTMLDivElement | null = null;
@@ -134,8 +138,9 @@ export class ControlPopup {
     );
   }
 
-  /** Opens the control for a part near the pointer (client coordinates). */
-  open(partId: string, clientX: number, clientY: number): void {
+  /** Opens the control for a part. `at` is the part's place on the screen: the
+   *  control stands beside it, so that the part stays in sight. */
+  open(partId: string, at: DOMRect): void {
     const p = this.editor.part(partId);
     const c = p ? CONTROLS[p.kind] : undefined;
     if (!p || !c) return;
@@ -158,10 +163,19 @@ export class ControlPopup {
     this.host.appendChild(box);
     this.node = box;
     const r = this.host.getBoundingClientRect();
-    const x = Math.min(Math.max(8, clientX - r.left + 16), r.width - box.offsetWidth - 8);
-    const y = Math.min(Math.max(8, clientY - r.top - box.offsetHeight / 2), r.height - box.offsetHeight - 8);
-    box.style.left = `${x}px`;
-    box.style.top = `${y}px`;
+    const [w, h] = [box.offsetWidth, box.offsetHeight];
+    const right = at.right - r.left + GAP;
+    const left = at.left - r.left - GAP - w;
+    let x = right + w <= r.width - EDGE ? right : left;
+    let y = at.top + at.height / 2 - r.top - h / 2;
+    if (x < EDGE) {
+      // No room on either side: under the part, or over it.
+      const under = at.bottom - r.top + GAP;
+      x = at.left + at.width / 2 - r.left - w / 2;
+      y = under + h <= r.height - EDGE ? under : at.top - r.top - GAP - h;
+    }
+    box.style.left = `${Math.max(EDGE, Math.min(x, r.width - w - EDGE))}px`;
+    box.style.top = `${Math.max(EDGE, Math.min(y, r.height - h - EDGE))}px`;
 
     box.querySelectorAll<HTMLElement>(".sc-body").forEach((body, i) => {
       const d = sliders[i];

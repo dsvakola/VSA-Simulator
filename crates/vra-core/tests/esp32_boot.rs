@@ -31,6 +31,7 @@ fn inputs_sketch_reads_button_and_pot() {
     assert_eq!(e.sys.io.pin_out(15), PinOut::Input { pull: 1 });
     // Press the button (GPIO15 to ground) and turn the pot (GPIO34) half way.
     e.sys.io.ext_drive = 1 << 15;
+    e.sys.io.levels_set();
     e.sys.io.adc1[6] = 2048;
     e.sys.io.serial_out.clear();
     let text = run_ms(&mut e, 500);

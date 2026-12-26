@@ -14,7 +14,7 @@
 <p align="center">
   <a href="https://vsa.edu.in/software/">Website</a> ·
   <a href="#example-programs">Examples</a> ·
-  <a href="#how-to-load-your-program">How to load a program</a> ·
+  <a href="#writing-your-program">Writing your program</a> ·
   <a href="LICENSE">Licence: GPL-3.0</a>
 </p>
 
@@ -22,26 +22,24 @@
 
 ## What it does
 
-VSA Simulator lets students build a circuit on a virtual breadboard, load the program they wrote in the
-**Arduino IDE**, **Keil** or **Thonny**, and watch it run: LEDs glow, motors turn, displays show text, sensors respond,
-and parts that get too much current get hot or burn out, just as they would on the bench.
+VSA Simulator lets students build a circuit on a virtual breadboard, write or paste the program in the built-in code
+editor, and watch it run: LEDs glow, motors turn, displays show text, sensors respond, and parts that get too much
+current get hot or burn out, just as they would on the bench.
 
 - Works **fully offline**. No account, no internet, nothing is sent anywhere.
+- **Everything is inside**: the code editor, the compilers and the usual libraries. No other software is needed.
 - Runs your **real compiled program**, not a simplified version of it.
-- **MicroPython is built in** for the Pico W, ESP32 and ESP8266: nothing to flash or install.
-- Live circuit simulation with warnings that teach: *"Add a resistor (220 Ω is a good start)"*, *"Short circuit!"*.
-- Small and fast: a few MB to download, low memory use, tested for 30 minutes non-stop with no slowdown.
+- **Mistakes in plain words**: *"A semicolon ; is missing at the end of this line"*, with the compiler's own words below.
+- Live circuit simulation with hints that teach: *"Add a resistor (220 Ω is a good start)"*, *"Short circuit!"*.
 
 ## Supported development boards
 
-| Board | Program | Made with |
-| --- | --- | --- |
-| Arduino Uno R3 / Uno SMD | `.hex` | Arduino IDE |
-| Arduino Nano | `.hex` | Arduino IDE |
-| Arduino Mega 2560 | `.hex` | Arduino IDE |
-| Raspberry Pi Pico W | `.py` (MicroPython) | Thonny |
-| ESP32 DevKit (30 pins) | `.bin` (Arduino) or `.py` (MicroPython) | Arduino IDE or Thonny |
-| ESP8266 NodeMCU | `.bin` (Arduino) or `.py` (MicroPython) | Arduino IDE or Thonny |
+| Board | Language |
+| --- | --- |
+| Arduino Uno R3 / Uno SMD, Arduino Nano, Arduino Mega 2560 | Arduino C++ (as in the Arduino IDE) |
+| Raspberry Pi Pico W | MicroPython (as in Thonny) |
+| ESP32 DevKit (30 pins) | Arduino C++ or MicroPython |
+| ESP8266 NodeMCU | Arduino C++ or MicroPython (its firmware file is added once by the user) |
 
 Wi-Fi and Bluetooth are not simulated.
 
@@ -50,10 +48,10 @@ Wi-Fi and Bluetooth are not simulated.
 Bare chips (you wire power, crystal and reset yourself) and ready-made development boards with the chip, crystal,
 reset button and power LED already on the board.
 
-| Chip | Program | Made with |
-| --- | --- | --- |
-| AT89C51, AT89S51, AT89C52, AT89S52 (8051 / 8052) | `.hex` | Keil µVision or SDCC |
-| ATmega8, ATmega16, ATmega32, ATmega128 | `.hex` | Arduino IDE (MiniCore, MightyCore, MegaCore), Microchip Studio, avr-gcc |
+| Chip | Language |
+| --- | --- |
+| AT89C51, AT89S51, AT89C52, AT89S52 (8051 / 8052) | C (as in Keil µVision) or assembly |
+| ATmega8, ATmega16, ATmega32, ATmega128 | Arduino C++ or AVR C (as in Microchip Studio) |
 
 ## Parts you can use
 
@@ -70,31 +68,24 @@ reset button and power LED already on the board.
 
 Full, half, mini and double breadboards are available, or you can wire parts directly with no breadboard.
 
-## How to load your program
+## Working on the breadboard
 
-**Arduino Uno or Nano:** in the Arduino IDE choose *Sketch → Export Compiled Binary*, then load the file ending in
-`.ino.standard.hex` (not the one "with_bootloader").
+- Drag parts from the Parts bin onto the breadboard. They snap into the holes, and the holes they use light up.
+- Drag from a hole, a pin of a board or the leg of a part to another one: a wire is drawn. Each hole and each pin takes
+  one wire.
+- Ctrl+A selects everything, so the whole setup can be moved. Cut, copy, paste, undo and right-click menus work as usual.
+- Press F2 on a part to write a label beside it, in a colour of your choice.
+- Point at a hole to see everything that is connected to it.
 
-**Arduino Mega 2560:** choose the board *Arduino Mega or Mega 2560*, then *Sketch → Export Compiled Binary*, and load
-the `.hex` file (not the one "with_bootloader").
+## Writing your program
 
-**8051 (Keil µVision):** set the crystal speed in *Options for Target → Target*, tick *Create HEX File* in *Options for
-Target → Output*, build, and load the `.hex` file from the project's `Objects` folder. With SDCC, convert with
-`packihx main.ihx > main.hex`.
+1. Open the **Code** tab, or **Side by side** to see the circuit and the code together. Each board has its own code.
+2. Type the program or paste it from the Arduino IDE, Keil, Microchip Studio or Thonny. The line above the code tells
+   which part is on which pin.
+3. Press **Check** to look for mistakes, or **Simulate** (F5) to run the program on the circuit.
+4. If there is a mistake, its line is marked and explained. Correct it and press Simulate again.
 
-**ATmega chips (Arduino IDE):** install MiniCore (ATmega8), MightyCore (ATmega16/32) or MegaCore (ATmega128), choose the
-same clock as in the simulator, then *Sketch → Export Compiled Binary* and load the `.hex` file.
-
-**ESP32 DevKit:** choose the board *ESP32 Dev Module*, then *Sketch → Export Compiled Binary*, and load the file ending
-in `.ino.bin`.
-
-**ESP8266 NodeMCU:** choose the board *NodeMCU 1.0 (ESP-12E Module)*, then *Sketch → Export Compiled Binary*, and load
-the file ending in `.ino.nodemcu.bin`.
-
-**MicroPython (Pico W, ESP32, ESP8266):** write the program in Thonny, save it on *This computer* as a `.py` file, and
-load that file. Libraries for the I2C LCD and the OLED are added by the simulator itself.
-
-When you export or save again, the simulator reloads the program by itself.
+The code is saved with the circuit in one `.vsasim` file.
 
 ## User Guide
 
@@ -108,7 +99,8 @@ software from *File → Examples*.
 
 ## Download
 
-VSA Simulator for Windows 10 and 11 will be available from the Microsoft Store and from
+VSA Simulator for Windows 10 and 11 is available from the
+[Microsoft Store](https://apps.microsoft.com/detail/9nqbwwfwwhn1) and from
 [vsa.edu.in/software](https://vsa.edu.in/software/).
 
 ## Developers

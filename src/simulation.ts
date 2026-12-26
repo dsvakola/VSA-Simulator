@@ -5,6 +5,7 @@ import {
   ESP_BOARDS,
   PROGRAM_BOARDS,
   boardClock,
+  checkPython,
   chipKind,
   compileCancel,
   compileCode,
@@ -21,6 +22,7 @@ import {
   simulate,
   type CompileResult,
   type PlacedPart,
+  type PythonMistake,
   type RunOutput,
   type SimResult,
 } from "./api";
@@ -74,6 +76,8 @@ export class Simulation {
   /** LEDs that were lit in this run, and those that only got their voltage the wrong way. */
   private lit = new Set<string>();
   private reversed = new Set<string>();
+  /** MicroPython programs that stopped with a mistake: board id and the message about it. */
+  private stopped = new Map<string, string>();
   /** Board programs run (else only the circuit is solved). */
   private programs = false;
   private ms = 0;
@@ -92,6 +96,9 @@ export class Simulation {
       .catch(() => undefined);
     $("#btn-sim").addEventListener("click", () => this.toggle());
     $("#build-stop").addEventListener("click", () => void compileCancel());
+    $("#sim-banner").addEventListener("click", () => {
+      if (this.halted) this.showLine(this.halted[0]);
+    });
   }
 
   // ---------- Start and stop ----------
@@ -159,6 +166,7 @@ export class Simulation {
     this.burnt.clear();
     this.lit.clear();
     this.reversed.clear();
+    this.stopped.clear();
     workspace.pressed.clear();
     layout.showCircuit();
     this.showButton();
@@ -174,6 +182,7 @@ export class Simulation {
     }
     if (!stale.length) setStatus(`${this.buildNote}Program running on the board. Change the circuit and it updates at once.`);
     const boards = this.boards();
+    for (const b of boards) if (langOf(b) === "python") this.d.codeView.setMessages(b.id, []);
     this.ranWith = new Map(boards.map((b) => [b.id, this.codeKey(b)]));
     this.ms = 0;
     serial.start(boards.some((b) => b.props.program && PRINTS.test(effectiveCode(b) ?? "")));
@@ -261,9 +270,45 @@ export class Simulation {
       this.d.serial.append(id, several && p ? this.d.editor.label(p) : null, text);
     }
     if (o.faults[0]) setStatus(o.faults[0], "error");
-    if (!o.result) return;
+    for (const [id, m] of Object.entries(o.mistakes)) this.programStopped(id, m);
+    if (!this.running) return;
+    if (!o.result) {
+      this.tell(this.d.workspace.sim);
+      return;
+    }
     for (const [id, s] of Object.entries(o.result.parts)) if (s.burnt) this.burnt.add(id);
     this.show(o.result);
+  }
+
+  /** A MicroPython program stopped with a mistake: mark it in the code. */
+  private programStopped(id: string, m: PythonMistake): void {
+    const b = this.d.editor.part(id);
+    if (!b) return;
+    this.d.codeView.setMessages(id, [{ severity: "error", ...m }]);
+    const name = this.d.editor.label(b);
+    if (m.unreadable) {
+      // It never started, just like code that cannot be built.
+      this.stop();
+      this.showLine(id);
+      setStatus(`${name}: the code cannot start because of a mistake${m.line ? ` in line ${m.line}` : ""}.`, "error");
+      return;
+    }
+    const text = `The program of ${name} stopped${m.line ? ` at line ${m.line}` : ""}. ${m.message}`;
+    this.stopped.set(id, `${text}${m.line ? "\nClick here to see the line." : ""}`);
+    setStatus(text, "error");
+    this.show(this.d.workspace.sim);
+  }
+
+  /** The first program that stopped with a mistake: its board and the message. */
+  private get halted(): [string, string] | undefined {
+    return [...this.stopped].find(([id]) => this.d.editor.part(id));
+  }
+
+  /** Shows a board's code with the cursor on its first mistake. */
+  private showLine(id: string): void {
+    this.d.codeView.select(id);
+    this.d.layout.showCode();
+    this.d.codeView.showFirstMistake();
   }
 
   /** Solves a circuit that runs no program. */
@@ -297,6 +342,12 @@ export class Simulation {
     inspector.update();
     const buzzers = r ? Object.entries(r.parts).filter(([id, s]) => s.on && editor.part(id)?.kind === "buzzer") : [];
     buzz(this.d.soundOn() && buzzers.length ? Math.max(...buzzers.map(([, s]) => s.level)) : 0);
+    this.tell(r);
+  }
+
+  /** The line over the circuit: the program time, or what is wrong. */
+  private tell(r: SimResult | null): void {
+    const { editor } = this.d;
     const banner = $("#sim-banner");
     banner.hidden = r === null;
     if (!r) return;
@@ -306,6 +357,11 @@ export class Simulation {
       banner.textContent = text;
       banner.title = all;
     };
+    const { halted } = this;
+    if (halted) {
+      say("warn link", `⚠ ${halted[1]}`);
+      return;
+    }
     const more = (list: string[]): string => `${list[0]}${list.length > 1 ? `  (+${list.length - 1} more)` : ""}`;
     const hints = this.hints(r);
     if (r.warnings.length) say("warn", `⚠ ${more(r.warnings)}`, r.warnings.join("\n"));
@@ -472,6 +528,21 @@ export class Simulation {
     }
   }
 
+  /** Check for MicroPython: is the code written as Python needs it? */
+  private async checkPython(b: PlacedPart, name: string): Promise<void> {
+    try {
+      const m = await checkPython(b.kind, effectiveCode(b) ?? "");
+      this.d.codeView.setMessages(b.id, m ? [{ severity: "error", ...m }] : []);
+      if (m) this.showLine(b.id);
+      setStatus(
+        m ? `${name}: a mistake was found${m.line ? ` in line ${m.line}` : ""}.` : `${name}: the code is written correctly. Press Simulate to see what it does.`,
+        m ? "error" : "",
+      );
+    } catch (e) {
+      setStatus(errorText(e), "error");
+    }
+  }
+
   /** Check: builds the shown board's code without running it. */
   async check(): Promise<void> {
     if (this.building) return;
@@ -481,8 +552,8 @@ export class Simulation {
       return;
     }
     const name = this.d.editor.label(b);
-    if (!canBuild(b)) {
-      setStatus(`${name}: MicroPython is checked when it runs. Press Simulate.`);
+    if (langOf(b) === "python") {
+      await this.checkPython(b, name);
       return;
     }
     prepareCode(this.d.editor.project.parts);

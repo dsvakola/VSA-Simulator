@@ -181,6 +181,8 @@ pub struct Periph {
     pub ext_in: u64,
     /// Pins driven by the outside circuit (others read their pull).
     pub ext_drive: u64,
+    /// Pins whose pull-up was on when the circuit gave those levels.
+    pulled: u64,
     /// ADC1 readings (0..4095) for channels 0..7.
     pub adc1: [u16; 8],
     rtc_time: u64,
@@ -223,6 +225,7 @@ impl Periph {
             gpio_enable: 0,
             ext_in: 0,
             ext_drive: 0,
+            pulled: 0,
             adc1: [0; 8],
             rtc_time: 0,
             rtc_frac: 0.0,
@@ -302,8 +305,26 @@ impl Periph {
         self.regs.get(&addr).copied().unwrap_or(0)
     }
 
+    /// The levels of all pins have been set from the circuit as it is now.
+    pub fn levels_set(&mut self) {
+        self.pulled = self.pull_ups(!0);
+    }
+
+    /// Those of the pins that are inputs with the pull-up on.
+    fn pull_ups(&self, of: u64) -> u64 {
+        (0..40)
+            .filter(|g| of >> g & 1 != 0)
+            .filter(|&g| matches!(self.pin_out(g), PinOut::Input { pull: 1 }))
+            .fold(0, |v, g| v | 1 << g)
+    }
+
     fn gpio_in(&self) -> u64 {
-        let ext = self.ext_in & self.ext_drive & !self.gpio_enable;
+        // A pull-up that was just switched on lifts its pin at once, before
+        // the circuit is looked at again: a button that nobody presses must
+        // not look pressed when the program starts.
+        let low = self.ext_drive & !self.ext_in & !self.pulled & !self.gpio_enable;
+        let lifted = if low != 0 { self.pull_ups(low) } else { 0 };
+        let ext = (self.ext_in | lifted) & self.ext_drive & !self.gpio_enable;
         let ext = self.bus.apply(self.now_us, u128::from(ext)) as u64 & !self.gpio_enable;
         let mut v = ext | (self.gpio_out & self.gpio_enable);
         // Open-drain outputs (I2C) read the line: a part may pull it low.

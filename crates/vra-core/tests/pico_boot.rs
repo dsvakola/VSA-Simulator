@@ -130,8 +130,10 @@ fn pwm_and_pin_interrupts_work() {
     assert!((d - 0.25).abs() < 0.01, "{d}");
     for _ in 0..3 {
         p.chip.ext_in &= !(1 << 14);
+        p.chip.levels_set();
         p.run(1_250_000);
         p.chip.ext_in |= 1 << 14;
+        p.chip.levels_set();
         p.run(1_250_000);
     }
     p.run(12_500_000);

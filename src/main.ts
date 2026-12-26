@@ -68,7 +68,7 @@ async function main(): Promise<void> {
     },
     onContextMenu: (x, y, onTag) => contextMenu(x, y, onTag),
     onPress: (id, down) => sim.press(id, down),
-    onControl: (id, x, y) => controls.open(id, x, y),
+    onControl: (id, at) => controls.open(id, at),
     onPartDialog: (id) => void actions.supply(id),
     onOpenCode: (id) => actions.editCode(id),
   });

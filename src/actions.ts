@@ -234,7 +234,7 @@ export class Actions {
         { id: "curvyWires", label: "Curvy wires", type: "check", value: p.curvyWires, hint: "New wires are drawn as smooth curves instead of straight lines." },
         { id: "showGrid", label: "Show grid", type: "check", value: p.showGrid },
         { id: "buzzerSound", label: "Buzzer sound", type: "check", value: p.buzzerSound },
-        { id: "breadboard", label: "Breadboard for new projects", type: "select", value: p.breadboard, options: BREADBOARDS.map(([k, n]) => [k, n]) },
+        { id: "breadboard", label: "Breadboard for new projects", type: "select", value: p.breadboard, options: BREADBOARDS.map(([k, n]) => [k, n.split(" (")[0] ?? n]) },
       ],
       "Save",
     );
