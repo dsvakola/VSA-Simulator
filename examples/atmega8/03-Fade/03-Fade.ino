@@ -23,25 +23,26 @@
   To check our collection of useful software, visit: https://github.com/dsvakola/software
 */
 
-const int ledPin = PIN_PB1;   // a PWM pin (PB1)
-int brightness = 0;         // how bright the LED is (0 to 255)
-int step = 5;               // how much to change each time
+int brightness;         // how bright the LED is: 0 is off, 255 is full brightness
+int ledPin = PIN_PB1;   // the LED is on a PWM pin (PB1)
 
 void setup() {
+  Serial.begin(9600);
   pinMode(ledPin, OUTPUT);
-  Serial.begin(9600);         // open the serial port so the program can print messages
 }
 
 void loop() {
-  analogWrite(ledPin, brightness);   // set the brightness
-  brightness = brightness + step;
-
-  // Turn around at the ends: 0 is off, 255 is fully on.
-  if (brightness <= 0 || brightness >= 255) {
-    step = -step;
-    Serial.print("Brightness ");   // print a line in the Serial Monitor
-    Serial.print(brightness);
-    Serial.println(step > 0 ? ": getting brighter" : ": getting dimmer");
+  Serial.println("Getting brighter");   // print a line in the Serial Monitor
+  for (brightness = 0; brightness <= 255; brightness++) {
+    analogWrite(ledPin, brightness);
+    delay(10);
   }
-  delay(30);
+  delay(1000);
+
+  Serial.println("Getting dimmer");
+  for (brightness = 255; brightness >= 0; brightness--) {
+    analogWrite(ledPin, brightness);
+    delay(10);
+  }
+  delay(1000);
 }

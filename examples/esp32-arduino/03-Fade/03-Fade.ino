@@ -27,23 +27,26 @@
   To check our collection of useful software, visit: https://github.com/dsvakola/software
 */
 
-const int LED_PIN = 13;
+int brightness;   // how bright the LED is: 0 is off, 255 is full brightness
+int LED = 13;     // the LED is on GPIO13, marked D13 on the board
 
 void setup() {
   Serial.begin(115200);
-  pinMode(LED_PIN, OUTPUT);
+  pinMode(LED, OUTPUT);
 }
 
 void loop() {
-  // analogWrite sets the brightness: 0 is off and 255 is full brightness.
-  Serial.println("LED getting brighter");   // print a line in the Serial Monitor
-  for (int duty = 0; duty <= 255; duty += 5) {
-    analogWrite(LED_PIN, duty);
-    delay(30);
+  Serial.println("Getting brighter");   // print a line in the Serial Monitor
+  for (brightness = 0; brightness <= 255; brightness++) {
+    analogWrite(LED, brightness);
+    delay(10);
   }
-  Serial.println("LED getting dimmer");
-  for (int duty = 255; duty >= 0; duty -= 5) {
-    analogWrite(LED_PIN, duty);
-    delay(30);
+  delay(1000);
+
+  Serial.println("Getting dimmer");
+  for (brightness = 255; brightness >= 0; brightness--) {
+    analogWrite(LED, brightness);
+    delay(10);
   }
+  delay(1000);
 }

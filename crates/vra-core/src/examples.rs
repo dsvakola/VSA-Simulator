@@ -107,8 +107,24 @@ fn lang_of(kind: &str, source_name: &str) -> &'static str {
     }
 }
 
-/// The example that has this program: files of examples saved by older
-/// versions do not name it. The board's own examples come first.
+/// Programs that came with an example before its code was rewritten: their
+/// hash, and the board and the name of the example.
+const EARLIER: [(&str, &str, &str); 6] = [
+    ("71b75ef8", "arduino-uno", "03-Fade"),
+    ("2cf28df4", "arduino-mega", "03-Fade"),
+    ("839b594e", "atmega8", "03-Fade"),
+    ("fcd98994", "atmega16", "03-Fade"),
+    ("502b037d", "atmega32", "03-Fade"),
+    ("bdbbdb85", "atmega128", "03-Fade"),
+];
+
+fn earlier(program: &str) -> Option<&'static (&'static str, &'static str, &'static str)> {
+    let hash = code_hash("hex", program);
+    EARLIER.iter().find(|e| e.0 == hash)
+}
+
+/// The example that has this program, or had it once: files of examples saved
+/// by older versions do not name it. The board's own examples come first.
 fn find_program<'a>(b: &'a Bundle, kind: &str, program: &str) -> Option<&'a ItemData> {
     let same = |i: &&ItemData| {
         i.project["parts"].as_array().is_some_and(|l| {
@@ -117,7 +133,13 @@ fn find_program<'a>(b: &'a Bundle, kind: &str, program: &str) -> Option<&'a Item
         })
     };
     let own = b.boards.iter().filter(|x| x.id == kind);
-    own.chain(&b.boards).flat_map(|x| &x.items).find(same)
+    own.chain(&b.boards)
+        .flat_map(|x| &x.items)
+        .find(same)
+        .or_else(|| {
+            let (_, board, id) = earlier(program)?;
+            find(b, board, id).ok()
+        })
 }
 
 /// Gives each board its code for the Code tab. Boards from an example get the
@@ -144,7 +166,9 @@ pub fn attach_code(project: &mut Project) {
             };
             if let Some(item) = item {
                 let lang = lang_of(&p.kind, &item.source_name);
-                if p.props.contains_key("program") {
+                // An earlier program of the example is not marked as built from
+                // this code, so it is built again when it is simulated.
+                if program.as_deref().is_some_and(|t| earlier(t).is_none()) {
                     p.props
                         .insert("programOf".into(), code_hash(lang, &item.source));
                 }
@@ -308,6 +332,32 @@ mod tests {
                     i.id
                 );
             }
+        }
+    }
+
+    /// A file saved while the fading LED still had its first code.
+    #[test]
+    fn files_with_an_earlier_program_get_todays_code() {
+        let old = include_str!("../tests/fixtures/old-fade-uno.hex");
+        for named in [true, false] {
+            let (_, mut p) = open("arduino-uno", "03-Fade").expect("open");
+            let s = source("arduino-uno", "03-Fade").expect("source");
+            for part in &mut p.parts {
+                for key in ["code", "codeLang", "programOf"] {
+                    part.props.remove(key);
+                }
+                if !named {
+                    part.props.remove("exampleSource");
+                }
+                if part.props.contains_key("program") {
+                    part.props.insert("program".into(), old.into());
+                }
+            }
+            attach_code(&mut p);
+            let board = p.parts.iter().find(|q| q.kind == "arduino-uno");
+            let props = &board.expect("board").props;
+            assert_eq!(props.get("code"), Some(&s.text));
+            assert_eq!(props.get("programOf"), None, "it is built again");
         }
     }
 

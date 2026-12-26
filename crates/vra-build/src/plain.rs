@@ -401,7 +401,8 @@ fn names(m: &str, first: &str, second: Option<&str>, at: &Site) -> Option<String
     {
         let name = bare(first);
         return Some(match at.other {
-            0 => format!("{name} is there twice. Keep only one of them, or use another name."),
+            // The first one is in the files of the board.
+            0 => format!("The board's own files already use the name {name}. Choose another name for yours, for example my_{name}."),
             n => format!("{name} is there twice: the first one is in line {n}. Keep only one of them, or use another name."),
         });
     }
@@ -661,6 +662,11 @@ mod tests {
         };
         assert!(explain("redefinition of 'void setup()'", &twice)
             .is_some_and(|t| t.starts_with("setup() is there twice: the first one is in line 3")));
+        // The ATmega cores have a constant LED of their own.
+        assert!(
+            explain("conflicting declaration 'int LED'", &Site::default())
+                .is_some_and(|t| t.contains("already use the name LED") && t.contains("my_LED"))
+        );
     }
 
     #[test]
