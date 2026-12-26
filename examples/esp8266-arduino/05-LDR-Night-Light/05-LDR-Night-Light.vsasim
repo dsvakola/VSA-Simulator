@@ -1,0 +1,223 @@
+{
+ "format": 2,
+ "breadboard": "half",
+ "parts": [
+  {
+   "id": "esp1",
+   "kind": "esp8266-nodemcu",
+   "x": -300,
+   "y": 60,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "exampleSource": "esp8266-arduino/05-LDR-Night-Light",
+    "codeLang": "cpp",
+    "code": "/*\n  LDR Night Light\n  Switches an LED on when it gets dark.\n\n  To run it on a real board, add this link in the Arduino IDE under\n  File > Preferences > Additional boards manager URLs:\n  http://arduino.esp8266.com/stable/package_esp8266com_index.json\n  Then install \"esp8266\" by ESP8266 Community in Tools > Board > Boards\n  Manager, choose the board \"NodeMCU 1.0 (ESP-12E Module)\" and its COM\n  port, and press Upload. In VSA Simulator nothing needs to be installed:\n  paste the code in the Code tab and press Simulate.\n\n  The circuit:\n  - LDR: 3V3 -> LDR -> A0\n  - 10 k resistor: A0 -> GND\n  - LED: D6 (GPIO12) -> 220 ohm resistor -> LED anode, LED cathode -> GND\n\n  You can modify this code and save it with another file name to simulate in\n  VSA Simulator.\n\n  Written on 05 December 2026 by Prof. Dattaraj S. Vidyasagar\n  Modified on 07 December 2026 by Prof. Yash D. Vidyasagar\n\n  This example code is in the public domain.\n  For a great collection of example codes to simulate on VSA Simulator,\n  visit: https://github.com/dsvakola/VSA-Simulator\n  Or visit our official website: https://vsa.edu.in/\n  To check our collection of useful software, visit: https://github.com/dsvakola/software\n*/\n\nconst int SENSOR_PIN = A0;   // the LDR divider\nconst int LED_PIN = 12;\nconst int DARK_LEVEL = 312;   // below this reading we call it \"dark\"\n\nvoid setup() {\n  Serial.begin(115200);\n  pinMode(LED_PIN, OUTPUT);\n}\n\nvoid loop() {\n  int light = analogRead(SENSOR_PIN);   // high = bright, low = dark\n  Serial.print(\"Light level: \");\n  Serial.println(light);\n  if (light < DARK_LEVEL) {\n    digitalWrite(LED_PIN, HIGH);   // dark: switch the light on\n  } else {\n    digitalWrite(LED_PIN, LOW);    // bright: switch it off\n  }\n  delay(300);\n}\n"
+   }
+  },
+  {
+   "id": "s1",
+   "kind": "ldr",
+   "x": 89.0,
+   "y": 94.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {}
+  },
+  {
+   "id": "r2",
+   "kind": "resistor",
+   "x": 104.0,
+   "y": 139.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "ohms": "10000"
+   }
+  },
+  {
+   "id": "r1",
+   "kind": "resistor",
+   "x": 194.0,
+   "y": 139.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "ohms": "220"
+   }
+  },
+  {
+   "id": "led1",
+   "kind": "led",
+   "x": 229.0,
+   "y": 84.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "color": "yellow"
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "3V3.1"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bp2"
+   },
+   "color": "#d62f2f",
+   "points": [
+    {
+     "x": -180.0,
+     "y": 232.0
+    },
+    {
+     "x": 44.0,
+     "y": 232.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w2",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "GND.1"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn1"
+   },
+   "color": "#262626",
+   "points": [
+    {
+     "x": -190.0,
+     "y": 226.0
+    },
+    {
+     "x": 34.0,
+     "y": 226.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w3",
+   "from": {
+    "type": "hole",
+    "hole": "j8"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bp6"
+   },
+   "color": "#d62f2f",
+   "points": [],
+   "curved": false
+  },
+  {
+   "id": "w4",
+   "from": {
+    "type": "hole",
+    "hole": "j13"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn10"
+   },
+   "color": "#262626",
+   "points": [
+    {
+     "x": 144.0,
+     "y": 172.0
+    },
+    {
+     "x": 134.0,
+     "y": 172.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w5",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "A0"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "j9"
+   },
+   "color": "#2f9e44",
+   "points": [
+    {
+     "x": -130.0,
+     "y": -12.0
+    },
+    {
+     "x": -8.0,
+     "y": -12.0
+    },
+    {
+     "x": -8.0,
+     "y": 238.0
+    },
+    {
+     "x": 104.0,
+     "y": 238.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w6",
+   "from": {
+    "type": "hole",
+    "hole": "j23"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn19"
+   },
+   "color": "#262626",
+   "points": [],
+   "curved": false
+  },
+  {
+   "id": "w7",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "D6"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "j18"
+   },
+   "color": "#f07c16",
+   "points": [
+    {
+     "x": -210.0,
+     "y": 244.0
+    },
+    {
+     "x": 194.0,
+     "y": 244.0
+    }
+   ],
+   "curved": false
+  }
+ ]
+}

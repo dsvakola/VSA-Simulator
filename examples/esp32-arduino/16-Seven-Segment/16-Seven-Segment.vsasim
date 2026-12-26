@@ -1,0 +1,314 @@
+{
+ "format": 2,
+ "breadboard": "half",
+ "parts": [
+  {
+   "id": "esp1",
+   "kind": "esp32-devkit",
+   "x": -300,
+   "y": 60,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "exampleSource": "esp32-arduino/16-Seven-Segment",
+    "codeLang": "cpp",
+    "code": "/*\n  Seven-Segment Counter\n  Counts from 0 to 9 on a common-cathode seven-segment display (FND500).\n\n  To run it on a real board, install the \"esp32\" board package by\n  Espressif in the Arduino IDE (Tools > Board > Boards Manager, search\n  \"esp32\"), choose the board \"ESP32 Dev Module\" and its COM port, and\n  press Upload. In VSA Simulator nothing needs to be installed: paste the\n  code in the Code tab and press Simulate.\n\n  The circuit:\n  - Segment a: D13 (GPIO13)\n  - Segment b: D12 (GPIO12)\n  - Segment c: D14 (GPIO14)\n  - Segment d: D27 (GPIO27)\n  - Segment e: D26 (GPIO26)\n  - Segment f: D25 (GPIO25)\n  - Segment g: D33 (GPIO33)\n  - Decimal point: D32 (GPIO32)\n  - Common cathode -> 330 ohm resistor -> GND\n\n  The program also prints messages in the Serial Monitor, to show how a program can print text.\n\n  You can modify this code and save it with another file name to simulate in\n  VSA Simulator.\n\n  Written on 10 December 2026 by Prof. Dattaraj S. Vidyasagar\n  Modified on 14 December 2026 by Prof. Yash D. Vidyasagar\n\n  This example code is in the public domain.\n  For a great collection of example codes to simulate on VSA Simulator,\n  visit: https://github.com/dsvakola/VSA-Simulator\n  Or visit our official website: https://vsa.edu.in/\n  To check our collection of useful software, visit: https://github.com/dsvakola/software\n*/\n\n// The pins for segments a, b, c, d, e, f and g.\nconst int SEGMENTS[7] = {13, 12, 14, 27, 26, 25, 33};\nconst int DP_PIN = 32;   // the decimal point\n\n// Which segments (a to g) are lit for each digit: 1 = on.\nconst byte DIGITS[10][7] = {\n  {1, 1, 1, 1, 1, 1, 0},   // 0\n  {0, 1, 1, 0, 0, 0, 0},   // 1\n  {1, 1, 0, 1, 1, 0, 1},   // 2\n  {1, 1, 1, 1, 0, 0, 1},   // 3\n  {0, 1, 1, 0, 0, 1, 1},   // 4\n  {1, 0, 1, 1, 0, 1, 1},   // 5\n  {1, 0, 1, 1, 1, 1, 1},   // 6\n  {1, 1, 1, 0, 0, 0, 0},   // 7\n  {1, 1, 1, 1, 1, 1, 1},   // 8\n  {1, 1, 1, 1, 0, 1, 1},   // 9\n};\n\nvoid showDigit(int n) {\n  for (int s = 0; s < 7; s++) {\n    digitalWrite(SEGMENTS[s], DIGITS[n][s] ? HIGH : LOW);\n  }\n}\n\nvoid setup() {\n  Serial.begin(115200);\n  for (int s = 0; s < 7; s++) pinMode(SEGMENTS[s], OUTPUT);\n  pinMode(DP_PIN, OUTPUT);\n}\n\nvoid loop() {\n  for (int n = 0; n < 10; n++) {\n    showDigit(n);\n    Serial.print(\"Digit: \");   // print the digit in the Serial Monitor\n    Serial.println(n);\n    digitalWrite(DP_PIN, n % 2);   // the dot blinks with every count\n    delay(1000);\n  }\n}\n"
+   }
+  },
+  {
+   "id": "seg1",
+   "kind": "seven-segment",
+   "x": 124.0,
+   "y": 74.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {}
+  },
+  {
+   "id": "r1",
+   "kind": "resistor",
+   "x": 154.0,
+   "y": 149.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "ohms": "330"
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w2",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "GND.2"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn1"
+   },
+   "color": "#262626",
+   "points": [
+    {
+     "x": -260.0,
+     "y": -48.0
+    },
+    {
+     "x": -8.0,
+     "y": -48.0
+    },
+    {
+     "x": -8.0,
+     "y": 226.0
+    },
+    {
+     "x": 34.0,
+     "y": 226.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w3",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "D13"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "a15"
+   },
+   "color": "#f07c16",
+   "points": [
+    {
+     "x": -250.0,
+     "y": -54.0
+    },
+    {
+     "x": 164.0,
+     "y": -54.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w4",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "D12"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "a16"
+   },
+   "color": "#2f9e44",
+   "points": [
+    {
+     "x": -240.0,
+     "y": -60.0
+    },
+    {
+     "x": 174.0,
+     "y": -60.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w5",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "D14"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "j15"
+   },
+   "color": "#1c7ed6",
+   "points": [
+    {
+     "x": -230.0,
+     "y": -42.0
+    },
+    {
+     "x": -23.0,
+     "y": -42.0
+    },
+    {
+     "x": -23.0,
+     "y": 244.0
+    },
+    {
+     "x": 164.0,
+     "y": 244.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w6",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "D27"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "j13"
+   },
+   "color": "#7048e8",
+   "points": [
+    {
+     "x": -220.0,
+     "y": -36.0
+    },
+    {
+     "x": -13.0,
+     "y": -36.0
+    },
+    {
+     "x": -13.0,
+     "y": 238.0
+    },
+    {
+     "x": 144.0,
+     "y": 238.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w7",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "D26"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "j12"
+   },
+   "color": "#f5c400",
+   "points": [
+    {
+     "x": -210.0,
+     "y": -30.0
+    },
+    {
+     "x": -18.0,
+     "y": -30.0
+    },
+    {
+     "x": -18.0,
+     "y": 232.0
+    },
+    {
+     "x": 134.0,
+     "y": 232.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w8",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "D25"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "a13"
+   },
+   "color": "#8d5524",
+   "points": [
+    {
+     "x": -200.0,
+     "y": -24.0
+    },
+    {
+     "x": 144.0,
+     "y": -24.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w9",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "D33"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "a12"
+   },
+   "color": "#868e96",
+   "points": [
+    {
+     "x": -190.0,
+     "y": -18.0
+    },
+    {
+     "x": 134.0,
+     "y": -18.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w10",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "D32"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "j16"
+   },
+   "color": "#f07c16",
+   "points": [
+    {
+     "x": -180.0,
+     "y": -12.0
+    },
+    {
+     "x": -28.0,
+     "y": -12.0
+    },
+    {
+     "x": -28.0,
+     "y": 250.0
+    },
+    {
+     "x": 174.0,
+     "y": 250.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w11",
+   "from": {
+    "type": "hole",
+    "hole": "j18"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn15"
+   },
+   "color": "#262626",
+   "points": [],
+   "curved": false
+  }
+ ]
+}

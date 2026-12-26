@@ -1,0 +1,141 @@
+{
+ "format": 2,
+ "breadboard": "half",
+ "parts": [
+  {
+   "id": "esp1",
+   "kind": "esp8266-nodemcu",
+   "x": -300,
+   "y": 60,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "exampleSource": "esp8266-arduino/13-DHT11",
+    "codeLang": "cpp",
+    "code": "/*\n  DHT11 Temperature and Humidity\n  Reads the temperature and humidity from a DHT11 sensor.\n\n  To run it on a real board, add this link in the Arduino IDE under\n  File > Preferences > Additional boards manager URLs:\n  http://arduino.esp8266.com/stable/package_esp8266com_index.json\n  Then install \"esp8266\" by ESP8266 Community in Tools > Board > Boards\n  Manager, choose the board \"NodeMCU 1.0 (ESP-12E Module)\" and its COM\n  port, and press Upload. In VSA Simulator nothing needs to be installed:\n  paste the code in the Code tab and press Simulate.\n\n  This example needs the \"DHT sensor library\" by Adafruit. In the Arduino\n  IDE open Sketch > Include Library > Manage Libraries, search for\n  \"DHT sensor library\" and install it (also accept \"Adafruit Unified\n  Sensor\" when asked).\n  In VSA Simulator, click the DHT11 while simulating to change the air.\n\n  The NodeMCU's pins are named D0 to D8 on the board, but the code uses the\n  GPIO numbers: D1 = 5, D2 = 4, D5 = 14, D6 = 12, D7 = 13.\n\n  The circuit:\n  - DHT11 VCC -> 3V3\n  - DHT11 DATA -> D5 (GPIO14)\n  - DHT11 GND -> GND\n\n  The program also prints messages in the Serial Monitor, to show how a program can print text.\n\n  You can modify this code and save it with another file name to simulate in\n  VSA Simulator.\n\n  Written on 10 December 2026 by Prof. Dattaraj S. Vidyasagar\n  Modified on 12 December 2026 by Prof. Yash D. Vidyasagar\n\n  This example code is in the public domain.\n  For a great collection of example codes to simulate on VSA Simulator,\n  visit: https://github.com/dsvakola/VSA-Simulator\n  Or visit our official website: https://vsa.edu.in/\n  To check our collection of useful software, visit: https://github.com/dsvakola/software\n*/\n\n#include <DHT.h>\n\n#define DHTPIN 14        // the DATA pin\n#define DHTTYPE DHT11   // the sensor type\n\nDHT dht(DHTPIN, DHTTYPE);\n\nvoid setup() {\n  Serial.begin(115200);\n  dht.begin();\n}\n\nvoid loop() {\n  delay(2000);   // the DHT11 can be read about once every 2 seconds\n\n  float humidity = dht.readHumidity();\n  float temperature = dht.readTemperature();   // in Celsius\n\n  // isnan() is true if the reading failed (for example, a loose wire).\n  if (isnan(humidity) || isnan(temperature)) {\n    Serial.println(\"Could not read the DHT11. Check the wiring.\");\n    return;\n  }\n\n  Serial.print(\"Temperature: \");\n  Serial.print(temperature, 0);\n  Serial.print(\" C   Humidity: \");\n  Serial.print(humidity, 0);\n  Serial.println(\" %\");\n}\n"
+   }
+  },
+  {
+   "id": "dht1",
+   "kind": "dht11",
+   "x": 109.0,
+   "y": 64.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {}
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "3V3.1"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bp2"
+   },
+   "color": "#d62f2f",
+   "points": [
+    {
+     "x": -180.0,
+     "y": 232.0
+    },
+    {
+     "x": 44.0,
+     "y": 232.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w2",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "GND.1"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn1"
+   },
+   "color": "#262626",
+   "points": [
+    {
+     "x": -190.0,
+     "y": 226.0
+    },
+    {
+     "x": 34.0,
+     "y": 226.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w3",
+   "from": {
+    "type": "hole",
+    "hole": "j10"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bp8"
+   },
+   "color": "#d62f2f",
+   "points": [],
+   "curved": false
+  },
+  {
+   "id": "w4",
+   "from": {
+    "type": "hole",
+    "hole": "j13"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn10"
+   },
+   "color": "#262626",
+   "points": [
+    {
+     "x": 144.0,
+     "y": 172.0
+    },
+    {
+     "x": 134.0,
+     "y": 172.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w5",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "D5"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "j11"
+   },
+   "color": "#f07c16",
+   "points": [
+    {
+     "x": -200.0,
+     "y": 238.0
+    },
+    {
+     "x": 124.0,
+     "y": 238.0
+    }
+   ],
+   "curved": false
+  }
+ ]
+}

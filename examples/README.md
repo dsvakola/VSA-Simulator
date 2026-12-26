@@ -1,8 +1,8 @@
 # Example programs for VSA Simulator
 
 Each example has its own folder with the program and a ready-made VSA Simulator circuit (`.vsasim`).
-The Arduino, 8051 and ATmega folders also hold the compiled `.hex` file.
-Open the `.vsasim` file in VSA Simulator and press **Simulate** (F5).
+Open the `.vsasim` file in VSA Simulator and press **Simulate** (F5): the code is built inside the simulator, so nothing
+else is needed. Open the Code tab to read or change the program, then press Simulate again.
 
 | Folder | Board | Language |
 | --- | --- | --- |
@@ -10,7 +10,9 @@ Open the `.vsasim` file in VSA Simulator and press **Simulate** (F5).
 | `arduino-nano` | Arduino Nano | Arduino (C++) |
 | `arduino-mega` | Arduino Mega 2560 | Arduino (C++) |
 | `pico-w` | Raspberry Pi Pico W | MicroPython |
+| `esp32-arduino` | ESP32 DevKit | Arduino (C++) |
 | `esp32` | ESP32 DevKit | MicroPython |
+| `esp8266-arduino` | ESP8266 NodeMCU | Arduino (C++) |
 | `esp8266` | ESP8266 NodeMCU | MicroPython |
 | `8051` | 8051 / 8052 development board (AT89S52) and a bare chip | C (Keil µVision or SDCC) |
 | `atmega8` | ATmega8 development board and a bare chip | Arduino (C++) with MiniCore, and plain C (AVR Studio 4/6) |

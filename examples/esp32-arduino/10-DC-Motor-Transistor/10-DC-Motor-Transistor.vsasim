@@ -1,0 +1,262 @@
+{
+ "format": 2,
+ "breadboard": "half",
+ "parts": [
+  {
+   "id": "esp1",
+   "kind": "esp32-devkit",
+   "x": -300,
+   "y": 60,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "exampleSource": "esp32-arduino/10-DC-Motor-Transistor",
+    "codeLang": "cpp",
+    "code": "/*\n  DC Motor with a Transistor\n  Speeds a DC motor up and slows it down again with PWM.\n\n  To run it on a real board, install the \"esp32\" board package by\n  Espressif in the Arduino IDE (Tools > Board > Boards Manager, search\n  \"esp32\"), choose the board \"ESP32 Dev Module\" and its COM port, and\n  press Upload. In VSA Simulator nothing needs to be installed: paste the\n  code in the Code tab and press Simulate.\n\n  The circuit:\n  - D13 (GPIO13) -> 1 k resistor -> transistor base\n  - Transistor emitter -> GND\n  - Transistor collector -> motor -> 9 V battery +\n  - Diode across the motor (stripe towards battery +)\n  - 9 V battery - -> GND\n\n  The program also prints messages in the Serial Monitor, to show how a program can print text.\n\n  You can modify this code and save it with another file name to simulate in\n  VSA Simulator.\n\n  Written on 11 December 2026 by Prof. Dattaraj S. Vidyasagar\n  Modified on 14 December 2026 by Prof. Yash D. Vidyasagar\n\n  This example code is in the public domain.\n  For a great collection of example codes to simulate on VSA Simulator,\n  visit: https://github.com/dsvakola/VSA-Simulator\n  Or visit our official website: https://vsa.edu.in/\n  To check our collection of useful software, visit: https://github.com/dsvakola/software\n*/\n\nconst int MOTOR_PIN = 13;   // drives the transistor's base\n\nvoid setup() {\n  Serial.begin(115200);\n  pinMode(MOTOR_PIN, OUTPUT);\n}\n\nvoid loop() {\n  for (int speed = 0; speed <= 255; speed += 5) {   // speed up from stop to full speed\n    analogWrite(MOTOR_PIN, speed);\n    delay(40);\n  }\n  Serial.println(\"Full speed\");\n  delay(2000);\n  for (int speed = 255; speed >= 0; speed -= 5) {   // slow down to a stop\n    analogWrite(MOTOR_PIN, speed);\n    delay(40);\n  }\n  Serial.println(\"Stopped\");\n  delay(2000);\n}\n"
+   }
+  },
+  {
+   "id": "q1",
+   "kind": "npn",
+   "x": 149.0,
+   "y": 94.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {}
+  },
+  {
+   "id": "r1",
+   "kind": "resistor",
+   "x": 124.0,
+   "y": 139.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "ohms": "1000"
+   }
+  },
+  {
+   "id": "d1",
+   "kind": "diode",
+   "x": 134.0,
+   "y": 69.0,
+   "rotation": 0,
+   "flipH": true,
+   "flipV": false,
+   "props": {}
+  },
+  {
+   "id": "m1",
+   "kind": "dc-motor",
+   "x": 144.0,
+   "y": -110.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {}
+  },
+  {
+   "id": "bat1",
+   "kind": "battery-9v",
+   "x": 300,
+   "y": -150.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {}
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "GND.1"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn1"
+   },
+   "color": "#262626",
+   "points": [
+    {
+     "x": -260.0,
+     "y": 226.0
+    },
+    {
+     "x": 34.0,
+     "y": 226.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w2",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "D13"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "f11"
+   },
+   "color": "#f07c16",
+   "points": [
+    {
+     "x": -250.0,
+     "y": 48.0
+    },
+    {
+     "x": -14.0,
+     "y": 48.0
+    },
+    {
+     "x": -14.0,
+     "y": 109.0
+    },
+    {
+     "x": 124.0,
+     "y": 109.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w3",
+   "from": {
+    "type": "hole",
+    "hole": "j14"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn11"
+   },
+   "color": "#262626",
+   "points": [],
+   "curved": false
+  },
+  {
+   "id": "w4",
+   "from": {
+    "type": "hole",
+    "hole": "e16"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "g16"
+   },
+   "color": "#2f9e44",
+   "points": [
+    {
+     "x": 179.0,
+     "y": 94.0
+    },
+    {
+     "x": 179.0,
+     "y": 134.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w5",
+   "from": {
+    "type": "pin",
+    "part": "bat1",
+    "pin": "+"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "e12"
+   },
+   "color": "#d62f2f",
+   "points": [
+    {
+     "x": 320.0,
+     "y": -162.0
+    },
+    {
+     "x": 114.0,
+     "y": -162.0
+    },
+    {
+     "x": 114.0,
+     "y": 94.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w6",
+   "from": {
+    "type": "pin",
+    "part": "m1",
+    "pin": "1"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "b12"
+   },
+   "color": "#d62f2f",
+   "points": [
+    {
+     "x": 154.0,
+     "y": -28.0
+    },
+    {
+     "x": 134.0,
+     "y": -28.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w7",
+   "from": {
+    "type": "pin",
+    "part": "m1",
+    "pin": "2"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "b16"
+   },
+   "color": "#1c7ed6",
+   "points": [],
+   "curved": false
+  },
+  {
+   "id": "w8",
+   "from": {
+    "type": "pin",
+    "part": "bat1",
+    "pin": "-"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn24"
+   },
+   "color": "#262626",
+   "points": [
+    {
+     "x": 340.0,
+     "y": -162.0
+    },
+    {
+     "x": 366.0,
+     "y": -162.0
+    },
+    {
+     "x": 366.0,
+     "y": 202.0
+    }
+   ],
+   "curved": false
+  }
+ ]
+}

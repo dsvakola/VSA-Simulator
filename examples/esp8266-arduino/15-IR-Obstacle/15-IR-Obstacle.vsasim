@@ -1,0 +1,194 @@
+{
+ "format": 2,
+ "breadboard": "half",
+ "parts": [
+  {
+   "id": "esp1",
+   "kind": "esp8266-nodemcu",
+   "x": -300,
+   "y": 60,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "exampleSource": "esp8266-arduino/15-IR-Obstacle",
+    "codeLang": "cpp",
+    "code": "/*\n  IR Obstacle Sensor\n  Lights an LED when the infrared sensor sees an obstacle.\n\n  To run it on a real board, add this link in the Arduino IDE under\n  File > Preferences > Additional boards manager URLs:\n  http://arduino.esp8266.com/stable/package_esp8266com_index.json\n  Then install \"esp8266\" by ESP8266 Community in Tools > Board > Boards\n  Manager, choose the board \"NodeMCU 1.0 (ESP-12E Module)\" and its COM\n  port, and press Upload. In VSA Simulator nothing needs to be installed:\n  paste the code in the Code tab and press Simulate.\n\n  The NodeMCU's pins are named D0 to D8 on the board, but the code uses the\n  GPIO numbers: D1 = 5, D2 = 4, D5 = 14, D6 = 12, D7 = 13.\n\n  The circuit:\n  - IR sensor VCC -> 3V3, GND -> GND\n  - IR sensor OUT -> D5 (GPIO14)\n  - LED: D6 (GPIO12) -> 220 ohm resistor -> LED anode, LED cathode -> GND\n\n  The program also prints messages in the Serial Monitor, to show how a program can print text.\n\n  You can modify this code and save it with another file name to simulate in\n  VSA Simulator.\n\n  Written on 11 December 2026 by Prof. Dattaraj S. Vidyasagar\n  Modified on 19 December 2026 by Prof. Yash D. Vidyasagar\n\n  This example code is in the public domain.\n  For a great collection of example codes to simulate on VSA Simulator,\n  visit: https://github.com/dsvakola/VSA-Simulator\n  Or visit our official website: https://vsa.edu.in/\n  To check our collection of useful software, visit: https://github.com/dsvakola/software\n*/\n\nconst int SENSOR_PIN = 14;\nconst int LED_PIN = 12;\nint lastState = -1;   // -1: nothing printed yet, so the first reading is printed\n\nvoid setup() {\n  Serial.begin(115200);\n  pinMode(SENSOR_PIN, INPUT);\n  pinMode(LED_PIN, OUTPUT);\n}\n\nvoid loop() {\n  int clear = digitalRead(SENSOR_PIN);   // LOW = object found\n  digitalWrite(LED_PIN, clear == LOW ? HIGH : LOW);\n  if (clear != lastState) {\n    Serial.println(clear == LOW ? \"Obstacle ahead!\" : \"The way is clear.\");\n    lastState = clear;\n  }\n}\n"
+   }
+  },
+  {
+   "id": "s1",
+   "kind": "ir-sensor",
+   "x": 74.0,
+   "y": 94.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {}
+  },
+  {
+   "id": "r1",
+   "kind": "resistor",
+   "x": 174.0,
+   "y": 139.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "ohms": "220"
+   }
+  },
+  {
+   "id": "led1",
+   "kind": "led",
+   "x": 209.0,
+   "y": 84.0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "color": "red"
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "3V3.1"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bp2"
+   },
+   "color": "#d62f2f",
+   "points": [
+    {
+     "x": -180.0,
+     "y": 232.0
+    },
+    {
+     "x": 44.0,
+     "y": 232.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w2",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "GND.1"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn1"
+   },
+   "color": "#262626",
+   "points": [
+    {
+     "x": -190.0,
+     "y": 226.0
+    },
+    {
+     "x": 34.0,
+     "y": 226.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w3",
+   "from": {
+    "type": "hole",
+    "hole": "j8"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bp6"
+   },
+   "color": "#d62f2f",
+   "points": [],
+   "curved": false
+  },
+  {
+   "id": "w4",
+   "from": {
+    "type": "hole",
+    "hole": "j9"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn7"
+   },
+   "color": "#262626",
+   "points": [],
+   "curved": false
+  },
+  {
+   "id": "w5",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "D5"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "j10"
+   },
+   "color": "#2f9e44",
+   "points": [
+    {
+     "x": -200.0,
+     "y": 238.0
+    },
+    {
+     "x": 114.0,
+     "y": 238.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w6",
+   "from": {
+    "type": "hole",
+    "hole": "j21"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn17"
+   },
+   "color": "#262626",
+   "points": [],
+   "curved": false
+  },
+  {
+   "id": "w7",
+   "from": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "D6"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "j16"
+   },
+   "color": "#f07c16",
+   "points": [
+    {
+     "x": -210.0,
+     "y": 244.0
+    },
+    {
+     "x": 174.0,
+     "y": 244.0
+    }
+   ],
+   "curved": false
+  }
+ ]
+}

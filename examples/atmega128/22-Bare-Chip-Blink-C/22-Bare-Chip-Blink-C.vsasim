@@ -17,22 +17,24 @@
   {
    "id": "u1",
    "kind": "atmega128",
-   "x": 49.0,
-   "y": 69.0,
+   "x": 39.0,
+   "y": 59.0,
    "rotation": 0,
    "flipH": false,
    "flipV": false,
    "props": {
     "program": ":100000000C9446000C9450000C9450000C9450003A\n:100010000C9450000C9450000C9450000C94500020\n:100020000C9450000C9450000C9450000C94500010\n:100030000C9450000C9450000C9450000C94500000\n:100040000C9450000C9450000C9450000C945000F0\n:100050000C9450000C9450000C9450000C945000E0\n:100060000C9450000C9450000C9450000C945000D0\n:100070000C9450000C9450000C9450000C945000C0\n:100080000C9450000C9450000C94500011241FBE8E\n:10009000CFEFD0E1DEBFCDBF0E9452000C946800CC\n:1000A0000C940000B89AC09A2FEF83ED90E3215092\n:1000B00080409040E1F700C00000C0982FEF83ED32\n:1000C00090E3215080409040E1F700C00000EBCF6A\n:0400D000F894FFCFD2\n:00000001FF\n",
-    "programName": "22-Bare-Chip-Blink-C.hex"
+    "programName": "22-Bare-Chip-Blink-C.hex",
+    "exampleSource": "atmega128/22-Bare-Chip-Blink-C",
+    "programBytes": "212"
    }
   },
   {
    "id": "x1",
    "kind": "crystal-caps",
-   "x": 259.0,
+   "x": 389.0,
    "y": 124.0,
-   "rotation": 180,
+   "rotation": 0,
    "flipH": false,
    "flipV": false,
    "props": {
@@ -42,7 +44,7 @@
   {
    "id": "btn1",
    "kind": "push-button",
-   "x": 404.0,
+   "x": 444.0,
    "y": 84.0,
    "rotation": 0,
    "flipH": false,
@@ -52,7 +54,7 @@
   {
    "id": "r1",
    "kind": "resistor",
-   "x": 474.0,
+   "x": 504.0,
    "y": 139.0,
    "rotation": 0,
    "flipH": false,
@@ -64,7 +66,7 @@
   {
    "id": "led1",
    "kind": "led",
-   "x": 509.0,
+   "x": 539.0,
    "y": 84.0,
    "rotation": 0,
    "flipH": false,
@@ -84,7 +86,7 @@
    },
    "to": {
     "type": "hole",
-    "hole": "bp43"
+    "hole": "bp47"
    },
    "color": "#d62f2f",
    "points": [
@@ -98,11 +100,11 @@
     },
     {
      "x": 688.0,
-     "y": 226.0
+     "y": 232.0
     },
     {
-     "x": 534.0,
-     "y": 226.0
+     "x": 584.0,
+     "y": 232.0
     }
    ],
    "curved": false
@@ -116,25 +118,25 @@
    },
    "to": {
     "type": "hole",
-    "hole": "bn41"
+    "hole": "bn48"
    },
    "color": "#262626",
    "points": [
     {
      "x": 770.0,
-     "y": -36.0
+     "y": -18.0
     },
     {
      "x": 682.0,
-     "y": -36.0
+     "y": -18.0
     },
     {
      "x": 682.0,
-     "y": 232.0
+     "y": 226.0
     },
     {
-     "x": 514.0,
-     "y": 232.0
+     "x": 594.0,
+     "y": 226.0
     }
    ],
    "curved": false
@@ -143,170 +145,84 @@
    "id": "w3",
    "from": {
     "type": "hole",
-    "hole": "a4"
+    "hole": "tp50"
    },
    "to": {
     "type": "hole",
-    "hole": "bp3"
+    "hole": "bp50"
    },
    "color": "#d62f2f",
-   "points": [
-    {
-     "x": 54.0,
-     "y": -18.0
-    },
-    {
-     "x": -8.0,
-     "y": -18.0
-    },
-    {
-     "x": -8.0,
-     "y": 238.0
-    },
-    {
-     "x": 54.0,
-     "y": 238.0
-    }
-   ],
+   "points": [],
    "curved": false
   },
   {
    "id": "w4",
    "from": {
     "type": "hole",
-    "hole": "a13"
+    "hole": "tn49"
    },
    "to": {
     "type": "hole",
-    "hole": "bp10"
+    "hole": "bn49"
    },
-   "color": "#d62f2f",
-   "points": [
-    {
-     "x": 144.0,
-     "y": -30.0
-    },
-    {
-     "x": -18.0,
-     "y": -30.0
-    },
-    {
-     "x": -18.0,
-     "y": 250.0
-    },
-    {
-     "x": 134.0,
-     "y": 250.0
-    }
-   ],
+   "color": "#262626",
+   "points": [],
    "curved": false
   },
   {
    "id": "w5",
    "from": {
     "type": "hole",
-    "hole": "a5"
+    "hole": "a3"
    },
    "to": {
     "type": "hole",
-    "hole": "bn4"
+    "hole": "tp2"
    },
-   "color": "#262626",
-   "points": [
-    {
-     "x": 64.0,
-     "y": -24.0
-    },
-    {
-     "x": -13.0,
-     "y": -24.0
-    },
-    {
-     "x": -13.0,
-     "y": 244.0
-    },
-    {
-     "x": 64.0,
-     "y": 244.0
-    }
-   ],
+   "color": "#d62f2f",
+   "points": [],
    "curved": false
   },
   {
    "id": "w6",
    "from": {
     "type": "hole",
-    "hole": "a15"
+    "hole": "a4"
    },
    "to": {
     "type": "hole",
-    "hole": "bn12"
+    "hole": "tn3"
    },
    "color": "#262626",
-   "points": [
-    {
-     "x": 164.0,
-     "y": -42.0
-    },
-    {
-     "x": -23.0,
-     "y": -42.0
-    },
-    {
-     "x": -23.0,
-     "y": 256.0
-    },
-    {
-     "x": 164.0,
-     "y": 256.0
-    }
-   ],
+   "points": [],
    "curved": false
   },
   {
    "id": "w7",
    "from": {
     "type": "hole",
-    "hole": "j24"
+    "hole": "a14"
    },
    "to": {
     "type": "hole",
-    "hole": "bp21"
+    "hole": "tn11"
    },
-   "color": "#d62f2f",
-   "points": [
-    {
-     "x": 254.0,
-     "y": 172.0
-    },
-    {
-     "x": 274.0,
-     "y": 172.0
-    }
-   ],
+   "color": "#262626",
+   "points": [],
    "curved": false
   },
   {
    "id": "w8",
    "from": {
     "type": "hole",
-    "hole": "j25"
+    "hole": "a15"
    },
    "to": {
     "type": "hole",
-    "hole": "bn20"
+    "hole": "tp12"
    },
-   "color": "#262626",
-   "points": [
-    {
-     "x": 264.0,
-     "y": 180.0
-    },
-    {
-     "x": 254.0,
-     "y": 180.0
-    }
-   ],
+   "color": "#d62f2f",
+   "points": [],
    "curved": false
   },
   {
@@ -317,30 +233,21 @@
    },
    "to": {
     "type": "hole",
-    "hole": "j40"
+    "hole": "bp19"
    },
-   "color": "#2f9e44",
-   "points": [
-    {
-     "x": 244.0,
-     "y": 176.0
-    },
-    {
-     "x": 414.0,
-     "y": 176.0
-    }
-   ],
+   "color": "#d62f2f",
+   "points": [],
    "curved": false
   },
   {
    "id": "w10",
    "from": {
     "type": "hole",
-    "hole": "j42"
+    "hole": "j24"
    },
    "to": {
     "type": "hole",
-    "hole": "bn35"
+    "hole": "bn20"
    },
    "color": "#262626",
    "points": [],
@@ -350,21 +257,21 @@
    "id": "w11",
    "from": {
     "type": "hole",
-    "hole": "j13"
+    "hole": "j26"
    },
    "to": {
     "type": "hole",
-    "hole": "j46"
+    "hole": "j38"
    },
-   "color": "#f07c16",
+   "color": "#1c7ed6",
    "points": [
     {
-     "x": 144.0,
-     "y": 184.0
+     "x": 274.0,
+     "y": 170.0
     },
     {
-     "x": 474.0,
-     "y": 184.0
+     "x": 394.0,
+     "y": 170.0
     }
    ],
    "curved": false
@@ -373,11 +280,108 @@
    "id": "w12",
    "from": {
     "type": "hole",
-    "hole": "j51"
+    "hole": "j25"
    },
    "to": {
     "type": "hole",
-    "hole": "bn42"
+    "hole": "j39"
+   },
+   "color": "#f5c400",
+   "points": [
+    {
+     "x": 264.0,
+     "y": 174.0
+    },
+    {
+     "x": 404.0,
+     "y": 174.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w13",
+   "from": {
+    "type": "hole",
+    "hole": "j40"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn33"
+   },
+   "color": "#262626",
+   "points": [],
+   "curved": false
+  },
+  {
+   "id": "w14",
+   "from": {
+    "type": "hole",
+    "hole": "j22"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "j44"
+   },
+   "color": "#2f9e44",
+   "points": [
+    {
+     "x": 234.0,
+     "y": 178.0
+    },
+    {
+     "x": 454.0,
+     "y": 178.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w15",
+   "from": {
+    "type": "hole",
+    "hole": "j46"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn38"
+   },
+   "color": "#262626",
+   "points": [],
+   "curved": false
+  },
+  {
+   "id": "w16",
+   "from": {
+    "type": "hole",
+    "hole": "j12"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "j49"
+   },
+   "color": "#f07c16",
+   "points": [
+    {
+     "x": 134.0,
+     "y": 182.0
+    },
+    {
+     "x": 504.0,
+     "y": 182.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w17",
+   "from": {
+    "type": "hole",
+    "hole": "j54"
+   },
+   "to": {
+    "type": "hole",
+    "hole": "bn45"
    },
    "color": "#262626",
    "points": [],

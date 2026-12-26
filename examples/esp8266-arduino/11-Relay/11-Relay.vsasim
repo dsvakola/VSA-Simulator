@@ -1,0 +1,115 @@
+{
+ "format": 2,
+ "breadboard": "none",
+ "parts": [
+  {
+   "id": "esp1",
+   "kind": "esp8266-nodemcu",
+   "x": 0,
+   "y": 0,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {
+    "exampleSource": "esp8266-arduino/11-Relay",
+    "codeLang": "cpp",
+    "code": "/*\n  Relay Switch\n  Switches a relay module on and off every two seconds.\n\n  To run it on a real board, add this link in the Arduino IDE under\n  File > Preferences > Additional boards manager URLs:\n  http://arduino.esp8266.com/stable/package_esp8266com_index.json\n  Then install \"esp8266\" by ESP8266 Community in Tools > Board > Boards\n  Manager, choose the board \"NodeMCU 1.0 (ESP-12E Module)\" and its COM\n  port, and press Upload. In VSA Simulator nothing needs to be installed:\n  paste the code in the Code tab and press Simulate.\n\n  The NodeMCU's pins are named D0 to D8 on the board, but the code uses the\n  GPIO numbers: D1 = 5, D2 = 4, D5 = 14, D6 = 12, D7 = 13.\n\n  The circuit:\n  - Relay module VCC -> VIN\n  - Relay module GND -> GND\n  - Relay module IN -> D6 (GPIO12)\n\n  The program also prints messages in the Serial Monitor, to show how a program can print text.\n\n  You can modify this code and save it with another file name to simulate in\n  VSA Simulator.\n\n  Written on 07 December 2026 by Prof. Dattaraj S. Vidyasagar\n  Modified on 10 December 2026 by Prof. Yash D. Vidyasagar\n\n  This example code is in the public domain.\n  For a great collection of example codes to simulate on VSA Simulator,\n  visit: https://github.com/dsvakola/VSA-Simulator\n  Or visit our official website: https://vsa.edu.in/\n  To check our collection of useful software, visit: https://github.com/dsvakola/software\n*/\n\nconst int RELAY_PIN = 12;\n\nvoid setup() {\n  Serial.begin(115200);\n  pinMode(RELAY_PIN, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(RELAY_PIN, HIGH);   // relay on\n  Serial.println(\"Relay ON\");\n  delay(2000);\n  digitalWrite(RELAY_PIN, LOW);    // relay off\n  Serial.println(\"Relay OFF\");\n  delay(2000);\n}\n"
+   }
+  },
+  {
+   "id": "rel1",
+   "kind": "relay",
+   "x": 320,
+   "y": 40,
+   "rotation": 0,
+   "flipH": false,
+   "flipV": false,
+   "props": {}
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "from": {
+    "type": "pin",
+    "part": "rel1",
+    "pin": "VCC"
+   },
+   "to": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "VIN"
+   },
+   "color": "#d62f2f",
+   "points": [
+    {
+     "x": 340.0,
+     "y": 132.0
+    },
+    {
+     "x": 200.0,
+     "y": 132.0
+    },
+    {
+     "x": 200.0,
+     "y": -2.0
+    },
+    {
+     "x": 30.0,
+     "y": -2.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w2",
+   "from": {
+    "type": "pin",
+    "part": "rel1",
+    "pin": "GND"
+   },
+   "to": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "GND.1"
+   },
+   "color": "#262626",
+   "points": [
+    {
+     "x": 350.0,
+     "y": 138.0
+    },
+    {
+     "x": 110.0,
+     "y": 138.0
+    }
+   ],
+   "curved": false
+  },
+  {
+   "id": "w3",
+   "from": {
+    "type": "pin",
+    "part": "rel1",
+    "pin": "IN"
+   },
+   "to": {
+    "type": "pin",
+    "part": "esp1",
+    "pin": "D6"
+   },
+   "color": "#f07c16",
+   "points": [
+    {
+     "x": 360.0,
+     "y": 144.0
+    },
+    {
+     "x": 90.0,
+     "y": 144.0
+    }
+   ],
+   "curved": false
+  }
+ ]
+}
